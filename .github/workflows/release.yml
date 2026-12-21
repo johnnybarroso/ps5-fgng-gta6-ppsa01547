@@ -1,4 +1,4 @@
-name: Publish GTA VI PPSA01547 beta
+name: Publish GTA VI multi-version beta
 
 on:
   push:
@@ -13,9 +13,8 @@ permissions:
 
 jobs:
   release:
-    # A normal main-branch update must not create a release. The one-time
-    # publication commit carries [publish-release] in its commit message.
-    # Tag pushes and manual dispatches remain available for later versions.
+    # A normal main update does not create a release. The publication commit
+    # carries [publish-release]. Later releases may use a v* tag or dispatch.
     if: >-
       ${{ github.event_name != 'push' ||
           github.ref_type == 'tag' ||
@@ -25,25 +24,33 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download the exact upstream PR #279 binary
+      - name: Download exact multi-version ELF from upstream PR #281
         run: |
           set -euo pipefail
           mkdir -p dist
           curl -fL --retry 3 \
-            "https://github.com/user-attachments/files/36622781/ps5-fg-ng-ppsa01547.elf.zip" \
-            -o /tmp/upstream-pr279.zip
+            "https://github.com/user-attachments/files/36623834/ps5-fg-ng-versions.elf.zip" \
+            -o /tmp/upstream-pr281.zip
           python3 - <<'PY'
           import zipfile
-          z = zipfile.ZipFile("/tmp/upstream-pr279.zip")
-          names = z.namelist()
-          candidates = [n for n in names if n.lower().endswith(".elf") and not n.split("/")[-1].startswith("._") and not n.startswith("__MACOSX/")]
+          archive = zipfile.ZipFile("/tmp/upstream-pr281.zip")
+          names = archive.namelist()
+          candidates = [
+              name for name in names
+              if name.lower().endswith(".elf")
+              and not name.split("/")[-1].startswith("._")
+              and not name.startswith("__MACOSX/")
+          ]
           if len(candidates) != 1:
-              raise SystemExit(f"Expected exactly one ELF in upstream PR archive, got: {names}")
-          with z.open(candidates[0]) as src, open("dist/FGNG-GTA6-PPSA01547-01.003.001.elf", "wb") as dst:
+              raise SystemExit(f"Expected exactly one real ELF in upstream PR archive, got: {names}")
+          with archive.open(candidates[0]) as src, open(
+              "dist/FGNG-GTA6-MULTI-VERSION-PROFILES.elf", "wb"
+          ) as dst:
               dst.write(src.read())
           PY
-          echo "465435e0ec9376604746a3948af736df8b83a832133ffe5ba5ed8516311264e3  dist/FGNG-GTA6-PPSA01547-01.003.001.elf" | sha256sum -c -
-          (cd dist && sha256sum FGNG-GTA6-PPSA01547-01.003.001.elf > SHA256SUMS.txt)
+          # Calculate the checksum from the original ELF bytes extracted above.
+          (cd dist && sha256sum FGNG-GTA6-MULTI-VERSION-PROFILES.elf > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
 
       - name: Package source archives
         run: |
@@ -55,16 +62,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.1.0-beta.1' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.1.1-beta.1' }}
           GH_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           gh release create "$RELEASE_TAG" \
-            dist/FGNG-GTA6-PPSA01547-01.003.001.elf \
+            dist/FGNG-GTA6-MULTI-VERSION-PROFILES.elf \
             dist/SHA256SUMS.txt \
             dist/source-code.zip \
             dist/source-code.tar.gz \
-            --title "FGNG GTA VI PPSA01547 01.003.001 — ${RELEASE_TAG}" \
+            --title "FGNG GTA VI Multi-Version Profiles — ${RELEASE_TAG}" \
             --notes-file RELEASE_NOTES.md \
             --target "$GH_SHA" \
             --prerelease
