@@ -5,7 +5,7 @@ Community test and release workspace for **Grand Theft Auto VI**, Title ID `PPSA
 > **Community beta — not an official FGNG release.** This repository packages the exact, unmodified ELF attached to [upstream PR #279](https://github.com/Swordpdf/ps5-fgng/pull/279). A tester reported successful operation on a **base PS5 with firmware 13.40**. Other configurations have not been established by this repository.
 
 <p align="center">
-  <a href="https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases/latest"><img src="https://img.shields.io/github/v/release/johnnybarroso/ps5-fgng-gta6-ppsa01547?include_prereleases&style=flat-square&label=community%20beta" alt="Latest community beta"></a>
+  <a href="https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases/tag/v0.1.0-beta.1"><img src="https://img.shields.io/github/v/release/johnnybarroso/ps5-fgng-gta6-ppsa01547?include_prereleases&style=flat-square&label=community%20beta" alt="Latest community beta"></a>
   <a href="https://github.com/Swordpdf/ps5-fgng"><img src="https://img.shields.io/badge/upstream-FGNG-ff4fb8?style=flat-square" alt="Upstream FGNG"></a>
   <img src="https://img.shields.io/badge/target-GTA%20VI%2001.003.001-3fe0ff?style=flat-square" alt="GTA VI 01.003.001">
 </p>
@@ -21,7 +21,7 @@ This beta provides the upstream FGNG payload with a profile for GTA VI `PPSA0154
 | **Source code (zip)** | | This repository at the beta tag. |
 | **Source code (tar.gz)** | | This repository at the beta tag. |
 
-Get the files from the **[latest community release](https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases/latest)**.
+Get the files from the **[latest community release](https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases/tag/v0.1.0-beta.1)**.
 
 ## Target and compatibility
 
