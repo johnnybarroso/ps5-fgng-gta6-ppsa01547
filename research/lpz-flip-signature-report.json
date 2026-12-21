@@ -1,0 +1,35 @@
+{
+  "input_artifact": "user-supplied eboot.bin",
+  "target": {
+    "title_id": "PPSA01547",
+    "content_version": "01.003.001"
+  },
+  "wrapper_sha256": "c6ffaa504ac5e046492fbe6d377453d26c5894fefafe715b6daceeac55a8f910",
+  "embedded_elf_sha256": "4b4a12b7cc5e6678d88c4705626dec9351d8d889faf7d177af5005986bb13a46",
+  "signature": "e8 10 23 a3 00",
+  "match_count": 1,
+  "match": {
+    "main_program_relative_vaddr": "0x84dadeb",
+    "elf_file_offset": "0x84dedeb",
+    "wrapper_file_offset": "0x84def8b",
+    "call_target": "0x8f0d100",
+    "stub_bytes": "ff 25 b2 e5 47 01",
+    "stub_indirect_slot_vaddr": "0xa38b6b8",
+    "slot_file_offset": "0xa38f6b8",
+    "slot_file_bytes": "00 00 00 00 00 00 00 00"
+  },
+  "additional": {
+    "image_end_vaddr": "0xf52a920",
+    "published_lpZ_1_003_call_address": "0x8496eeb",
+    "bytes_at_published_address_in_user_elf": "cc cc cc cc cc",
+    "published_call_address_matches_user_elf": false
+  },
+  "interpretation": "The exact five-byte call signature attributed to the LPZ 1.003 flip hook is unique in this supplied ELF, but it occurs at 0x84dadeb rather than the address published in the LPZ issue. The call targets an FF25 indirect stub at 0x8f0d100, which resolves to slot 0xa38b6b8. This is a strong candidate for the flip import path; its import NID and relationship to FGNG's expected hook still require verification.",
+  "limitations": [
+    "Static file analysis only; no runtime image base has been observed.",
+    "The target import identity has not yet been independently resolved by NID.",
+    "Pad-read, buffer-registration, upscaler/PSSR, frame-budget, and safe code-cave locations remain unverified.",
+    "No frame-generation patch has been written and no runnable FGNG ELF has been built from this partial mapping."
+  ],
+  "source": "https://github.com/Lilpez/LPZ-Framegen/issues/127#issuecomment-7872994222"
+}
