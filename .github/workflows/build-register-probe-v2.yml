@@ -1,0 +1,42 @@
+name: Build read-only register import probe
+
+on:
+  push:
+    paths:
+      - "diagnostic/register_probe_v2.c"
+      - ".github/workflows/build-register-probe-v2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned PS5 payload SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 \
+            https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip \
+            -o /tmp/ps5-payload-sdk.zip
+          echo "2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2  /tmp/ps5-payload-sdk.zip" | sha256sum -c -
+          sudo unzip -q /tmp/ps5-payload-sdk.zip -d /opt
+          test -x /opt/ps5-payload-sdk/bin/prospero-clang
+      - name: Build read-only probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          /opt/ps5-payload-sdk/bin/prospero-clang -Wall -Wextra -Werror -O2 \
+            -o dist/FGNG-GTA6-REGISTER-PROBE.elf diagnostic/register_probe_v2.c
+          file dist/FGNG-GTA6-REGISTER-PROBE.elf
+          sha256sum dist/FGNG-GTA6-REGISTER-PROBE.elf | tee dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FGNG-GTA6-REGISTER-PROBE
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
