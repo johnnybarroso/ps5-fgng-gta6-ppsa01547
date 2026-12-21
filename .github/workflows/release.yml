@@ -1,0 +1,55 @@
+name: Publish GTA VI PPSA01547 beta
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download the exact upstream PR #279 binary
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          curl -fL --retry 3 \
+            "https://github.com/user-attachments/files/36622781/ps5-fg-ng-ppsa01547.elf.zip" \
+            -o /tmp/upstream-pr279.zip
+          python3 - <<'PY'
+          import zipfile
+          z = zipfile.ZipFile("/tmp/upstream-pr279.zip")
+          names = z.namelist()
+          candidates = [n for n in names if n.lower().endswith(".elf")]
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected exactly one ELF in upstream PR archive, got: {names}")
+          with z.open(candidates[0]) as src, open("dist/FGNG-GTA6-PPSA01547-01.003.001.elf", "wb") as dst:
+              dst.write(src.read())
+          PY
+          echo "465435e0ec9376604746a3948af736df8b83a832133ffe5ba5ed8516311264e3  dist/FGNG-GTA6-PPSA01547-01.003.001.elf" | sha256sum -c -
+          (cd dist && sha256sum FGNG-GTA6-PPSA01547-01.003.001.elf > SHA256SUMS.txt)
+      - name: Package source archives
+        run: |
+          set -euo pipefail
+          git archive --format=zip --prefix=ps5-fgng-gta6-ppsa01547/ HEAD > dist/source-code.zip
+          git archive --format=tar.gz --prefix=ps5-fgng-gta6-ppsa01547/ HEAD > dist/source-code.tar.gz
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release create "$REF_NAME" \
+            dist/FGNG-GTA6-PPSA01547-01.003.001.elf \
+            dist/SHA256SUMS.txt \
+            dist/source-code.zip \
+            dist/source-code.tar.gz \
+            --title "FGNG GTA VI PPSA01547 01.003.001 — ${REF_NAME}" \
+            --notes-file RELEASE_NOTES.md \
+            --prerelease
