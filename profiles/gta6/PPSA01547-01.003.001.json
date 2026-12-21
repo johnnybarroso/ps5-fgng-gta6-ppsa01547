@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "status": "research_required",
+  "game": "Grand Theft Auto VI",
+  "title_id": "PPSA01547",
+  "content_id": "EP1004-PPSA01547_00-GRANDTHEFTAUTO00",
+  "version": "01.003.001",
+  "architecture": "x86_64",
+  "elf_class": 64,
+  "elf_type": "0xfe10",
+  "address_base": null,
+  "executable": {
+    "wrapper": "PS5 eboot.bin",
+    "embedded_elf_offset": "0x1a0",
+    "wrapper_size": 194873497,
+    "wrapper_sha256": "c6ffaa504ac5e046492fbe6d377453d26c5894fefafe715b6daceeac55a8f910"
+  },
+  "source_metadata": {
+    "param_title_id": "PPSA01547",
+    "param_content_version": "01.003.001"
+  },
+  "patch_sites": [],
+  "required_groups": [
+    "game_image_layout",
+    "flip_and_pacing_hooks",
+    "register_and_pad_hooks",
+    "memory_caves_and_slots",
+    "upscaler_and_pssr_sites",
+    "frame_budget_sites",
+    "settings_menu_table_and_caves",
+    "built_in_patch_signatures"
+  ],
+  "validated_groups": [],
+  "notes": [
+    "Never copy offsets or expected bytes from PPSA38500 01.002.001.",
+    "Every patch site must define address, expected bytes and replacement bytes.",
+    "All addresses must map to file-backed PT_LOAD segments and match expected bytes in the target ELF.",
+    "Do not mark verified until the complete patch table and runtime checks have passed."
+  ]
+}

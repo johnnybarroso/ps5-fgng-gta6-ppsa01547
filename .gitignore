@@ -1,0 +1,16 @@
+# Local game files — never commit commercial game content
+eboot.bin
+param.json
+*.self
+*.sprx
+*.prx
+*.dmp
+*.core
+*.elf
+!*.example.elf
+.extracted/
+local-input/
+dist/
+build/
+__pycache__/
+*.py[cod]

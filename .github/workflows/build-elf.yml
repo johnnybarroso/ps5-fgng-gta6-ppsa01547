@@ -1,0 +1,60 @@
+name: Build GTA VI PPSA01547 ELF
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    # Requires a self-hosted Linux x64 runner configured with the exact upstream toolchain.
+    runs-on: [self-hosted, linux, x64, ps5-fgng-toolchain]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify target profile and overlays
+        run: python tools/port/check_project.py --release
+      - name: Extract this locally provisioned game's executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${GTA6_INPUT_DIR:?Set GTA6_INPUT_DIR on the self-hosted runner}"
+          test -f "$GTA6_INPUT_DIR/eboot.bin"
+          test -f "$GTA6_INPUT_DIR/param.json"
+          mkdir -p local-input
+          python tools/port/extract_eboot_elf.py \
+            --eboot "$GTA6_INPUT_DIR/eboot.bin" \
+            --param "$GTA6_INPUT_DIR/param.json" \
+            --out local-input/gta6.elf \
+            --report local-input/elf-report.json
+          python tools/port/validate_profile.py \
+            --profile profiles/gta6/PPSA01547-01.003.001.json \
+            --param "$GTA6_INPUT_DIR/param.json" \
+            --elf local-input/gta6.elf
+      - name: Check PS5 build toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${PS5_PAYLOAD_SDK:-}" && test -x "$PS5_PAYLOAD_SDK/bin/prospero-clang"
+          test -n "${PSBC_DIR:-}" && test -f "$PSBC_DIR/libpsbc.a"
+          for tool in make python3 clang ld.lld llvm-objcopy llvm-readelf glslangValidator spirv-opt spirv-val; do command -v "$tool" >/dev/null; done
+      - name: Apply target-only overlay and build
+        run: |
+          set -euo pipefail
+          cp -a port/overlay/. upstream/
+          make -C upstream all
+      - name: Stage and upload payload
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp upstream/build/release/ps5-fg-ng.elf dist/FGNG-GTA6-PPSA01547-01.003.001.elf
+          test -s dist/FGNG-GTA6-PPSA01547-01.003.001.elf
+          file dist/FGNG-GTA6-PPSA01547-01.003.001.elf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FGNG-GTA6-PPSA01547-01.003.001
+          path: dist/FGNG-GTA6-PPSA01547-01.003.001.elf
+          if-no-files-found: error
+          retention-days: 14

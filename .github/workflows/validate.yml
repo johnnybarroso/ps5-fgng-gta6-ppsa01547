@@ -1,0 +1,25 @@
+name: Validate port workspace
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate repository metadata
+        run: python tools/port/check_project.py
+      - name: Compile Python helpers
+        run: python -m py_compile tools/port/*.py
+      - name: Check the pinned upstream source
+        run: |
+          test -f upstream/Makefile
+          grep -q 'Swordpdf/ps5-fgng' .gitmodules
