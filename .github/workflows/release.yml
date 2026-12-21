@@ -1,6 +1,9 @@
 name: Publish GTA VI PPSA01547 beta
+
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -10,10 +13,18 @@ permissions:
 
 jobs:
   release:
+    # A normal main-branch update must not create a release. The one-time
+    # publication commit carries [publish-release] in its commit message.
+    # Tag pushes and manual dispatches remain available for later versions.
+    if: >-
+      ${{ github.event_name != 'push' ||
+          github.ref_type == 'tag' ||
+          contains(github.event.head_commit.message, '[publish-release]') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Download the exact upstream PR #279 binary
         run: |
           set -euo pipefail
@@ -33,23 +44,27 @@ jobs:
           PY
           echo "465435e0ec9376604746a3948af736df8b83a832133ffe5ba5ed8516311264e3  dist/FGNG-GTA6-PPSA01547-01.003.001.elf" | sha256sum -c -
           (cd dist && sha256sum FGNG-GTA6-PPSA01547-01.003.001.elf > SHA256SUMS.txt)
+
       - name: Package source archives
         run: |
           set -euo pipefail
           git archive --format=zip --prefix=ps5-fgng-gta6-ppsa01547/ HEAD > dist/source-code.zip
           git archive --format=tar.gz --prefix=ps5-fgng-gta6-ppsa01547/ HEAD > dist/source-code.tar.gz
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          REF_NAME: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.1.0-beta.1' }}
+          GH_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          gh release create "$REF_NAME" \
+          gh release create "$RELEASE_TAG" \
             dist/FGNG-GTA6-PPSA01547-01.003.001.elf \
             dist/SHA256SUMS.txt \
             dist/source-code.zip \
             dist/source-code.tar.gz \
-            --title "FGNG GTA VI PPSA01547 01.003.001 — ${REF_NAME}" \
+            --title "FGNG GTA VI PPSA01547 01.003.001 — ${RELEASE_TAG}" \
             --notes-file RELEASE_NOTES.md \
+            --target "$GH_SHA" \
             --prerelease
