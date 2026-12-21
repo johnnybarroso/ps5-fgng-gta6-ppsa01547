@@ -1,71 +1,86 @@
 # FGNG — GTA VI PPSA01547 port
 
-Independent community porting workspace for **Grand Theft Auto VI** Title ID `PPSA01547`, content version `01.003.001`.
+Community test and release workspace for **Grand Theft Auto VI**, Title ID `PPSA01547`, content version `01.003.001`.
 
-> **Status: research / port in progress. No runnable FGNG frame-generation ELF is available. A separate no-write diagnostic ELF has been built for process-detection testing.**
+> **Community beta — not an official FGNG release.** This repository packages the exact, unmodified ELF attached to [upstream PR #279](https://github.com/Swordpdf/ps5-fgng/pull/279). A tester reported successful operation on a **base PS5 with firmware 13.40**. Other configurations have not been established by this repository.
 
-## Upstream project and credits
+<p align="center">
+  <a href="https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases/latest"><img src="https://img.shields.io/github/v/release/johnnybarroso/ps5-fgng-gta6-ppsa01547?include_prereleases&style=flat-square&label=community%20beta" alt="Latest community beta"></a>
+  <a href="https://github.com/Swordpdf/ps5-fgng"><img src="https://img.shields.io/badge/upstream-FGNG-ff4fb8?style=flat-square" alt="Upstream FGNG"></a>
+  <img src="https://img.shields.io/badge/target-GTA%20VI%2001.003.001-3fe0ff?style=flat-square" alt="GTA VI 01.003.001">
+</p>
 
-This work is based on **FGNG (FrameGen NextGeneration)** by [Swordpdf (Sword)](https://github.com/Swordpdf) and [bsk193](https://github.com/bsk193). The upstream source is kept as a pinned Git submodule in `upstream/`, rather than copied or presented as original work.
+## Release v0.1.0-beta.1
 
-All original FGNG architecture, code, shader work and prior contributions remain credited to their respective authors. See [upstream README](https://github.com/Swordpdf/ps5-fgng/blob/d0417f5a06980b3cebbaa4f03237d4f064930f72/README.md), [upstream LICENSE](https://github.com/Swordpdf/ps5-fgng/blob/d0417f5a06980b3cebbaa4f03237d4f064930f72/LICENSE), and the upstream documentation for the complete attribution and license notices.
+This beta provides the upstream FGNG payload with a profile for GTA VI `PPSA01547 01.003.001`.
 
-This repository is an **unofficial, independent adaptation**. It is not endorsed by the upstream authors, Rockstar Games, Take-Two, or Sony.
+| Asset | Console | Description |
+|---|---|---|
+| **FGNG-GTA6-PPSA01547-01.003.001.elf** | PS5 / PS5 Pro | Unmodified upstream PR #279 ELF. Community test package; see compatibility notes below. |
+| **SHA256SUMS.txt** | | SHA-256 checksum for the ELF. |
+| **Source code (zip)** | | This repository at the beta tag. |
+| **Source code (tar.gz)** | | This repository at the beta tag. |
 
-## Target
+Get the files from the **[latest community release](https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases/latest)**.
+
+## Target and compatibility
 
 | Field | Value |
 |---|---|
 | Game | Grand Theft Auto VI |
 | Title ID | `PPSA01547` |
-| Content ID | `EP1004-PPSA01547_00-GRANDTHEFTAUTO00` |
 | Content version | `01.003.001` |
-| Executable format | PS5 SCE ELF, x86-64 |
+| Console tested by a community user | Base PS5 |
+| Firmware tested by a community user | 13.40 |
+| Upstream profile | [PR #279](https://github.com/Swordpdf/ps5-fgng/pull/279) |
 
-## Repository layout
+A read-only Probe V3 on the target console confirmed the profile's register import:
 
-- `upstream/`: pinned FGNG upstream source; initialize with `git clone --recurse-submodules`.
-- `profiles/gta6/`: target metadata and validated patch-site profile.
-- `tools/port/`: local-only executable extraction and profile validation helpers.
-- `.github/workflows/`: metadata checks, a no-write diagnostic build, and the gated FGNG build workflow.
+| Field | Profile offset | Runtime address |
+|---|---:|---:|
+| `register_stub` | `0x08EC78D0` | `0x092C78D0` |
+| `register_slot` | `0x0A346B20` | `0x0A746B20` |
 
-## Local executable analysis
+The observed stub was `FF 25 4A F2 47 01`; its relative jump resolved to the expected slot. This validates the register-import location, not every frame-generation path or performance result.
 
-Do **not** commit `eboot.bin`, extracted game ELFs, `param.json`, dumps, or other copyrighted game files. Keep them on your own machine.
+## Requirements and installation
 
-Use the local helper to extract the embedded SCE ELF from your own game files:
+You need a jailbroken PS5 or PS5 Pro, an ELF loader listening on port 9021, and GTA VI at `PPSA01547 01.003.001`.
 
-```bash
-python3 tools/port/extract_eboot_elf.py \
-  --eboot /path/to/eboot.bin \
-  --param /path/to/param.json \
-  --out /tmp/gta6-ppsa01547-01003001.elf \
-  --report /tmp/gta6-ppsa01547-01003001-report.json
-```
+1. Close GTA VI.
+2. Make sure the previous FGNG/ps5-mvfg payload is not simultaneously active. Follow the upstream project's instructions when replacing an older payload.
+3. Load the ELF using your usual loader on port 9021 or configure it in your payload manager.
+4. Start GTA VI.
 
-The profile validator deliberately fails closed until every target-specific hook and patch site has an address and matching expected bytes:
+**ShadowMountPlus:** upstream maintainers have asked users reporting problems with the PR #279 package to ensure ShadowMountPlus is running. Keep it active when testing this beta. See the [upstream PR discussion](https://github.com/Swordpdf/ps5-fgng/pull/279).
 
-```bash
-python3 tools/port/validate_profile.py \
-  --profile profiles/gta6/PPSA01547-01.003.001.json \
-  --param /path/to/param.json \
-  --elf /tmp/gta6-ppsa01547-01003001.elf
-```
+For settings, update procedures, payload behaviour and troubleshooting, follow the official [FGNG README](https://github.com/Swordpdf/ps5-fgng/blob/v1.0.0/README.md) and [v1.0.0 release notes](https://github.com/Swordpdf/ps5-fgng/releases/tag/v1.0.0). Do not assume every upstream v1.0.0 instruction or supported game version automatically applies to this community beta.
 
-Never carry addresses or expected bytes over from `PPSA38500 01.002.001` without independently mapping and checking them against this executable.
+## What this beta is — and is not
 
-## Diagnostic ELF (not frame generation)
+- The distributed ELF is the exact unmodified binary attached to upstream PR #279; this repository does not claim authorship of the FGNG engine or GTA VI profile.
+- The successful user test is on a base PS5 with firmware 13.40. It is not a broad compatibility certification.
+- No FPS benchmark or long-duration stability result is published in this release.
+- A separate user report in the upstream PR described problems with the same package; the maintainer recommended checking that ShadowMountPlus was running.
+- This repository does not contain GTA VI game files, extracted executables, proprietary assets, Lossless Scaling files or generated LSFG packs.
 
-A separate diagnostic payload is built by [Build diagnostic ELF](.github/workflows/build-diagnostic.yml). Download the `FGNG-GTA6-PPSA01547-DIAGNOSTIC` artifact from its [latest successful workflow run](https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/actions/workflows/build-diagnostic.yml). Load `FGNG-GTA6-PPSA01547-DIAGNOSTIC.elf` through your normal PS5 ELF loader. It sends a notification when loaded, then scans for an `eboot.bin` process whose app-info Title ID is `PPSA01547`; when found, it reports the PID and writes `/data/fgng-gta6-diagnostic.txt`.
+## Upstream project and credits
 
-**This is only a loader/process-detection test. It does not install FGNG, frame-generation hooks, or patches; it does not read or write GTA VI memory; it cannot confirm the installed content version at runtime.** It is safe to run before or after starting the game and can be stopped using your payload manager.
+The original **FGNG (FrameGen NextGeneration)** project is developed by [Swordpdf (Sword)](https://github.com/Swordpdf) and [bsk193](https://github.com/bsk193). The GTA VI `PPSA01547 01.003.001` profile and implementation in this beta come from [PR #279](https://github.com/Swordpdf/ps5-fgng/pull/279), authored by [jamesst20](https://github.com/jamesst20). Please direct code-level feedback and proposed fixes to the upstream project.
 
-## Build
+This repository is an independent community distribution/test page. It is not endorsed by Swordpdf, bsk193, Rockstar Games, Take-Two or Sony.
 
-The FGNG build workflow is manual and gated. It requires a Linux x86-64 self-hosted GitHub Actions runner provisioned with the **same PS5 payload and PSBC toolchain documented upstream**. It will not emit an ELF while the profile is incomplete, target overlay files are missing, or validation has not passed.
+## Contributing this profile upstream
 
-See [PORTING_STATUS.md](PORTING_STATUS.md) for current blockers.
+The intended route is to test and report against the existing [upstream PR #279](https://github.com/Swordpdf/ps5-fgng/pull/279), rather than duplicate the source or open a competing implementation. Include:
+- console model (base PS5 / PS5 Pro);
+- firmware;
+- exact game Title ID and version;
+- whether ShadowMountPlus was active;
+- `/data/ps5-fg-ng/report.zip` and a concise description of the result.
+
+The upstream maintainers decide whether and when the profile is merged or included in an official release.
 
 ## License
 
-The upstream FGNG code is GPL-3.0-or-later. Its license and notices are present in the pinned `upstream/` submodule. Any port-specific source added here must preserve the applicable upstream notices and license terms.
+FGNG upstream is licensed under **GPL-3.0-or-later**. The distributed ELF is an unmodified upstream PR #279 build; preserve the upstream notices and consult the [upstream LICENSE](https://github.com/Swordpdf/ps5-fgng/blob/v1.0.0/LICENSE). Any original documentation or test material added here remains separately attributable to its authors.
