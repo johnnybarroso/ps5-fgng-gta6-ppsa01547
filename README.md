@@ -23,6 +23,12 @@ This release replaces the single-profile PR #279 ELF distributed in [v0.1.0-beta
 
 Download: **[v0.1.1-beta.1 release assets](https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases/tag/v0.1.1-beta.1)**.
 
+**SHA-256 do ELF:**
+
+```text
+28d977f07c27ee8e922d7cd775714be3a36668d7bf33a8e9224f8daa7e569d0b
+```
+
 ## Supported GTA VI title/version profiles
 
 The upstream author states that this build supports all three combinations below. The loader identifies the game profile using the title and the version-specific register-import instruction shape.
