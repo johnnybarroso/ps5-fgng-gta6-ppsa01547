@@ -1,41 +1,46 @@
-# Porting and release status — GTA VI PPSA01547 01.003.001
+# Porting and release status — GTA VI multi-version FGNG build
 
-## Community beta
+## Current community release
 
-A community beta release page is maintained in this repository. It packages the exact, unmodified ELF attached to upstream [Swordpdf/ps5-fgng PR #279](https://github.com/Swordpdf/ps5-fgng/pull/279); it is not an independent reimplementation or an official upstream release.
+- Release: `v0.1.1-beta.1` (unofficial community beta).
+- Binary source: exact, unmodified ELF attached to [Swordpdf/ps5-fgng PR #281](https://github.com/Swordpdf/ps5-fgng/pull/281).
+- Previous package: [v0.1.0-beta.1](https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases/tag/v0.1.0-beta.1), which contains the earlier single-profile PR #279 ELF.
+- Upstream status: PR #281 is open and depends on PR #279; this repository's release is not an official upstream release.
 
-## Confirmed target
+## Title/version combinations
 
-- Title ID: `PPSA01547`
-- Content version: `01.003.001`
-- Supplied wrapper SHA-256: `c6ffaa504ac5e046492fbe6d377453d26c5894fefafe715b6daceeac55a8f910`
-- Embedded ELF SHA-256: `4b4a12b7cc5e6678d88c4705626dec9351d8d889faf7d177af5005986bb13a46`
+The PR #281 author states that the consolidated build supports:
 
-The copyrighted game executable, wrapper and param.json are not distributed in this repository.
+| Title ID | Game version | Evidence reported in PR #281 |
+|---|---|---|
+| `PPSA38500` | `01.002.001` | Console-tested on PS5 Pro, firmware 13.00 |
+| `PPSA01547` | `01.003.001` | Console-tested on PS5 Pro, firmware 13.00 |
+| `PPSA38500` | `01.003.001` | Offline profile-selection validation; not console-tested in the PR |
 
-## Runtime register-import evidence
+The loader selects among profiles by checking the six-byte register-import jump shape against the candidate version profiles.
 
-A read-only Probe V3 on a base PS5 running firmware 13.40 found process PID 148 and map base `0x00400000`. It read:
+## Community test evidence
+
+A read-only Probe V3 previously ran on a base PS5 with firmware 13.40 against GTA VI `PPSA01547 01.003.001` and found:
 - Profile-relative register stub: `0x08EC78D0`; runtime address: `0x092C78D0`.
 - Profile-relative register slot: `0x0A346B20`; runtime address: `0x0A746B20`.
 - Stub bytes: `FF 25 4A F2 47 01`.
 - Relative target: `0x0A746B20`, matching the expected slot.
 
-The previously tried rebased candidate `0x08F0B8D0 / 0x0A38AAA0` was incorrect. The working package uses the unmodified upstream PR #279 ELF.
+The user also reported that the earlier, separate PR #279 ELF worked on this base PS5/firmware/game combination. This is not a direct test of the newer PR #281 multi-version ELF on firmware 13.40. That additional test remains outstanding.
 
-A user subsequently reported that this ELF worked on the target console. This repository has not archived a numeric FPS benchmark, lengthy stability run, or complete status/report bundle for that run.
+## Compatibility caveats
 
-## Compatibility and caveats
-
-- Confirmed community report: base PS5, firmware 13.40, GTA VI `PPSA01547 01.003.001`.
 - Do not infer compatibility with every PS5/PS5 Pro model or firmware.
-- The upstream PR discussion includes a separate report of problems with this package; the maintainer asked that ShadowMountPlus be running. This beta therefore documents ShadowMountPlus as a recommended prerequisite for reproducing tests.
-- The original author's PR #279 documents extensive validation on PS5 Pro firmware 13.00. That is upstream testing, not testing by this repository.
+- In the PR #279 discussion, the upstream maintainer advised a user who reported problems to ensure ShadowMountPlus was running. Record whether it was active when testing.
+- No new FPS benchmark or long-duration stability report for the PR #281 ELF has been independently recorded by this repository.
 
-## Upstream contribution
+## Upstream contribution and attribution
 
-The source profile and implementation are in [PR #279](https://github.com/Swordpdf/ps5-fgng/pull/279), authored by jamesst20. Further fixes should be submitted to that upstream PR/repository with console reports and reproduction steps. Do not duplicate upstream source or claim authorship of the FGNG engine/profile.
+- GTA VI `PPSA01547 01.003.001` profile: [PR #279](https://github.com/Swordpdf/ps5-fgng/pull/279), authored by jamesst20.
+- Multi-version loader/profile selection: [PR #281](https://github.com/Swordpdf/ps5-fgng/pull/281), authored by jamesst20.
+- Original FGNG project: [Swordpdf/ps5-fgng](https://github.com/Swordpdf/ps5-fgng/), with contributions from Swordpdf and bsk193.
 
 ## Licensing and distribution
 
-The binary packaged by this repository is the original unmodified upstream PR #279 ELF. FGNG is GPL-3.0-or-later. See the upstream [LICENSE](https://github.com/Swordpdf/ps5-fgng/blob/v1.0.0/LICENSE) and keep upstream author notices. No game executable, game assets, Lossless.dll or LSFG pack are included.
+The binary is redistributed unchanged from the upstream PR #281 attachment. FGNG is GPL-3.0-or-later. Preserve the upstream notices and consult the upstream [LICENSE](https://github.com/Swordpdf/ps5-fgng/blob/v1.0.0/LICENSE). This repository does not distribute game executables, game assets, Lossless.dll or LSFG packs.
