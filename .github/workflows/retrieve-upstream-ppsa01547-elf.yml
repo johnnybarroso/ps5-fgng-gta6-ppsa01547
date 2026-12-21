@@ -1,0 +1,39 @@
+name: Retrieve upstream GTA VI PPSA01547 FGNG test ELF
+
+on:
+  push:
+    paths:
+      - ".github/workflows/retrieve-upstream-ppsa01547-elf.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retrieve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the compiled ELF attached to upstream PR #279
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/user-attachments/files/36622781/ps5-fg-ng-ppsa01547.elf.zip"
+          curl --fail --location --retry 3 --retry-all-errors \
+            --user-agent "fgng-port-research/1.0" \
+            "$URL" -o /tmp/ps5-fg-ng-ppsa01547.elf.zip
+          test -s /tmp/ps5-fg-ng-ppsa01547.elf.zip
+          unzip -t /tmp/ps5-fg-ng-ppsa01547.elf.zip
+          mkdir -p dist
+          unzip -j /tmp/ps5-fg-ng-ppsa01547.elf.zip '*.elf' -d dist
+          find dist -maxdepth 1 -type f -print
+          ELF="$(find dist -maxdepth 1 -type f -name '*.elf' | head -n 1)"
+          test -n "$ELF"
+          file "$ELF"
+          sha256sum "$ELF" | tee dist/SHA256SUMS.txt
+      - name: Publish retrieved artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FGNG-GTA6-PPSA01547-01.003.001-UPSTREAM-PR279
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
