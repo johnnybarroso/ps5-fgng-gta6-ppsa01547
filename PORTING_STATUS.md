@@ -27,7 +27,7 @@ A read-only Probe V3 previously ran on a base PS5 with firmware 13.40 against GT
 - Stub bytes: `FF 25 4A F2 47 01`.
 - Relative target: `0x0A746B20`, matching the expected slot.
 
-The user also reported that the earlier, separate PR #279 ELF worked on this base PS5/firmware/game combination. This is not a direct test of the newer PR #281 multi-version ELF on firmware 13.40. That additional test remains outstanding.
+The user subsequently confirmed that the newer PR #281 multi-version ELF distributed in `v0.1.1-beta.1` also works on this same base PS5 / firmware 13.40 / `PPSA01547 01.003.001` configuration. This is a direct community test of the multi-version build on the target setup. It does not establish compatibility with every PS5 model, firmware or title/version combination.
 
 ## Compatibility caveats
 
