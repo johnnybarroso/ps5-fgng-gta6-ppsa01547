@@ -8,12 +8,15 @@
   "architecture": "x86_64",
   "elf_class": 64,
   "elf_type": "0xfe10",
-  "address_base": null,
+  "address_convention": "main_program_relative_elf_vaddr",
+  "runtime_image_base": null,
   "executable": {
     "wrapper": "PS5 eboot.bin",
     "embedded_elf_offset": "0x1a0",
     "wrapper_size": 194873497,
-    "wrapper_sha256": "c6ffaa504ac5e046492fbe6d377453d26c5894fefafe715b6daceeac55a8f910"
+    "wrapper_sha256": "c6ffaa504ac5e046492fbe6d377453d26c5894fefafe715b6daceeac55a8f910",
+    "embedded_elf_size": 194873081,
+    "embedded_elf_sha256": "4b4a12b7cc5e6678d88c4705626dec9351d8d889faf7d177af5005986bb13a46"
   },
   "source_metadata": {
     "param_title_id": "PPSA01547",
@@ -32,6 +35,8 @@
   ],
   "validated_groups": [],
   "notes": [
+    "Patch-site addresses are main-program-relative ELF virtual addresses, not runtime absolute addresses.",
+    "runtime_image_base must be recorded from the target process only after runtime verification.",
     "Never copy offsets or expected bytes from PPSA38500 01.002.001.",
     "Every patch site must define address, expected bytes and replacement bytes.",
     "All addresses must map to file-backed PT_LOAD segments and match expected bytes in the target ELF.",
