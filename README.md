@@ -2,7 +2,7 @@
 
 Independent community porting workspace for **Grand Theft Auto VI** Title ID `PPSA01547`, content version `01.003.001`.
 
-> **Status: research / port in progress. No runnable target ELF is currently produced.**
+> **Status: research / port in progress. No runnable FGNG frame-generation ELF is available. A separate no-write diagnostic ELF has been built for process-detection testing.**
 
 ## Upstream project and credits
 
@@ -27,7 +27,7 @@ This repository is an **unofficial, independent adaptation**. It is not endorsed
 - `upstream/`: pinned FGNG upstream source; initialize with `git clone --recurse-submodules`.
 - `profiles/gta6/`: target metadata and validated patch-site profile.
 - `tools/port/`: local-only executable extraction and profile validation helpers.
-- `.github/workflows/`: metadata checks and a gated build workflow.
+- `.github/workflows/`: metadata checks, a no-write diagnostic build, and the gated FGNG build workflow.
 
 ## Local executable analysis
 
@@ -54,9 +54,15 @@ python3 tools/port/validate_profile.py \
 
 Never carry addresses or expected bytes over from `PPSA38500 01.002.001` without independently mapping and checking them against this executable.
 
+## Diagnostic ELF (not frame generation)
+
+A separate diagnostic payload is built by [Build diagnostic ELF](.github/workflows/build-diagnostic.yml). Download the `FGNG-GTA6-PPSA01547-DIAGNOSTIC` artifact from its [latest successful workflow run](https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/actions/workflows/build-diagnostic.yml). Load `FGNG-GTA6-PPSA01547-DIAGNOSTIC.elf` through your normal PS5 ELF loader. It sends a notification when loaded, then scans for an `eboot.bin` process whose app-info Title ID is `PPSA01547`; when found, it reports the PID and writes `/data/fgng-gta6-diagnostic.txt`.
+
+**This is only a loader/process-detection test. It does not install FGNG, frame-generation hooks, or patches; it does not read or write GTA VI memory; it cannot confirm the installed content version at runtime.** It is safe to run before or after starting the game and can be stopped using your payload manager.
+
 ## Build
 
-The build workflow is manual and gated. It requires a Linux x86-64 self-hosted GitHub Actions runner provisioned with the **same PS5 payload and PSBC toolchain documented upstream**. It will not emit an ELF while the profile is incomplete, target overlay files are missing, or validation has not passed.
+The FGNG build workflow is manual and gated. It requires a Linux x86-64 self-hosted GitHub Actions runner provisioned with the **same PS5 payload and PSBC toolchain documented upstream**. It will not emit an ELF while the profile is incomplete, target overlay files are missing, or validation has not passed.
 
 See [PORTING_STATUS.md](PORTING_STATUS.md) for current blockers.
 
