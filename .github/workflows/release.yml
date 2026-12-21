@@ -36,7 +36,7 @@ jobs:
           import zipfile
           z = zipfile.ZipFile("/tmp/upstream-pr279.zip")
           names = z.namelist()
-          candidates = [n for n in names if n.lower().endswith(".elf")]
+          candidates = [n for n in names if n.lower().endswith(".elf") and not n.split("/")[-1].startswith("._") and not n.startswith("__MACOSX/")]
           if len(candidates) != 1:
               raise SystemExit(f"Expected exactly one ELF in upstream PR archive, got: {names}")
           with z.open(candidates[0]) as src, open("dist/FGNG-GTA6-PPSA01547-01.003.001.elf", "wb") as dst:
