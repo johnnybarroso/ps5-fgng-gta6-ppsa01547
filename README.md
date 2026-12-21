@@ -39,7 +39,7 @@ The upstream author states that this build supports all three combinations below
 | `PPSA01547` | `01.003.001` | Tested on PS5 Pro, firmware 13.00 |
 | `PPSA38500` | `01.003.001` | Offline profile-selection validation; no console test reported |
 
-**Community test note:** a separate earlier PR #279 ELF was successfully tested by a community user on a base PS5 running firmware 13.40 with `PPSA01547 01.003.001`. That result does not, by itself, certify this newer PR #281 ELF on firmware 13.40. Testing this new multi-version build on that configuration remains desirable.
+**Community test confirmation:** the PR #281 multi-version ELF distributed in `v0.1.1-beta.1` was also successfully tested by a community user on a **base PS5 running firmware 13.40** with GTA VI `PPSA01547 01.003.001`. This directly confirms the newer multi-version build on that console/firmware/game configuration. It does not establish compatibility with every PS5 model, firmware or title/version combination.
 
 PR #281 is currently a proposal in the upstream repository and depends on PR #279. The attached build is being redistributed here as an unofficial community beta at the upstream author's direction; the upstream project has not yet merged this change.
 
