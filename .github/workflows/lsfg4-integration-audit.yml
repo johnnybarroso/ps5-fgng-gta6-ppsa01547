@@ -19,6 +19,11 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Install host build dependencies
         run: |
           sudo apt-get update
@@ -81,9 +86,23 @@ jobs:
               raise SystemExit("expected PS Patch System display-path call exactly once")
           p.write_text(s.replace(old, new))
           PY
-          git diff -- loader/patch.c > integration-fixes.patch
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("tests/host/versions_test.c")
+          s = p.read_text()
+          pairs = [
+              ('snprintf(pattern, sizeof pattern, "%s/%%s.xml", sys);', 'snprintf(pattern, sizeof pattern, "%.580s/%%s.xml", sys);'),
+              ('snprintf(other, sizeof other, "%s/PPSA01547.xml", sys);', 'snprintf(other, sizeof other, "%.580s/PPSA01547.xml", sys);'),
+          ]
+          for old, new in pairs:
+              if s.count(old) != 1:
+                  raise SystemExit(f"expected exactly one occurrence: {old}")
+              s = s.replace(old, new)
+          p.write_text(s)
+          PY
+          git diff -- loader/patch.c tests/host/versions_test.c > integration-fixes.patch
           set -o pipefail
-          make -j2 test 2>&1 | tee host-tests.log
+          make -j1 test PY='python3 -I -X faulthandler' 2>&1 | tee host-tests.log
 
       - name: Record merge and toolchain facts
         if: always()
