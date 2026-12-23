@@ -76,9 +76,7 @@ jobs:
           git diff -- loader/patch.c tests/host/versions_test.c tests/host/motion_test.cpp > ../integration-fixes.patch
       - name: Run complete host test suite
         working-directory: source
-        env:
-          PYTHONFAULTHANDLER: "1"
-        run: make -j1 test
+        run: make -j1 test PY='python3 -I -X faulthandler'
       - name: Install pinned PS5 payload SDK v0.50
         shell: bash
         run: |
