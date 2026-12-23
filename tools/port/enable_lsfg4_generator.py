@@ -82,7 +82,7 @@ for version in ("01.002.001", "01.003.001"):
 # Stepper. Keep it numeric (0..2), just like the generated menu row.
 replace_once(
     "tests/host/gametab_gen_test.py",
-    '    "generator": (0x2DB6307E, ["MOTION", "FSR3"]),\\n',
+    '    "generator": (0x2DB6307E, ["MOTION", "FSR3"]),',
     "",
 )
 replace_once(
