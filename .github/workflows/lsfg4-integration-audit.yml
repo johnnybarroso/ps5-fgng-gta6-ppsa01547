@@ -39,6 +39,8 @@ jobs:
         shell: bash
         run: |
           set +e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --detach fgng-upstream/lsfg4
           git merge --no-commit --no-ff gta-profile/restructure-version-folders
           merge_rc=$?
