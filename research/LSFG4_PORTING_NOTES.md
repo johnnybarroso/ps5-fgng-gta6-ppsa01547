@@ -41,6 +41,14 @@ The uploaded `ps5-fgng-main.zip` contains an FGNG source snapshot (archive commi
 - `tools/port/validate_profile.py` correctly refused the target profile because its status is still `research_required`. This is the intended fail-closed release gate, not a test failure.
 - No PS5 payload SDK / PSBC toolchain is available in the current build environment. No target ELF has been compiled in this pass.
 
+
+## Additional read-only ELF inspection
+
+- Re-ran the repository hygiene check and Python syntax checks successfully. Re-extracted the embedded ELF from the supplied wrapper and independently inspected its ELF64 / x86-64 program headers. The parser reports PS5 OS-specific ELF type `0xFE10`, entry `0x421AF60`, 14 program headers and 5 load segments.
+- The target probe's read-only output is consistent with a failed registration-hook identification: the candidate address it tested does not contain the expected `FF 25 rel32` indirect-jump stub, and its candidate slot does not point back to that stub. The probe reports zero hook calls and no game writes.
+- A raw byte scan of the ELF finds many indirect-jump patterns in executable data, including large regular thunk tables. A byte-pattern hit alone cannot identify the correct display-buffer registration import: the runtime address reported by the probe and the ELF's file/virtual-address mapping have not yet been reconciled. No candidate from that scan has been promoted to a patch site.
+- The target probe's read-only result therefore remains insufficient to define `.register_stub` / `.register_slot`. Reusing the legacy values in `games/gta6/game.c` would be unsafe because that source profile is explicitly for `PPSA38500 01.002.001`.
+
 ## Current status
 
 Research and branch setup only. No target-specific hook or patch has been marked verified, no production ELF has been built, and no successful LSFG4 frame-presentation test is claimed.
