@@ -357,7 +357,7 @@ new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces i
     }
     /* A damaged file with many old version lines still follows the bounded rewrite rules. */
     for (int pass = 0; pass < 2; pass++) {
-        const int lines = pass == 0 ? 125 : 280;
+        const int lines = pass == 0 ? 85 : 86;
         static char many[12000];
         int k = 0;
         for (int i = 0; i < lines; i++)
@@ -367,7 +367,7 @@ new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces i
         const long now = file_text("settings.txt", out, sizeof out);
         EXPECT(ng_settings_file_status(line, sizeof line) > 0);
         if (pass == 0)
-            EXPECT(rc == 0 && now == 125 * (long)(sizeof NG_SETTINGS_MARK_LINE - 1) && !strncmp(out, NG_SETTINGS_MARK_LINE,
+            EXPECT(rc == 0 && now == 85 * (long)(sizeof NG_SETTINGS_MARK_LINE - 1) && !strncmp(out, NG_SETTINGS_MARK_LINE,
                    sizeof NG_SETTINGS_MARK_LINE - 1) && strstr(line, "settings_file=version 6 since this loader's start"));
         else
             EXPECT(rc == -1 && now == k && !strcmp(out, many) &&
