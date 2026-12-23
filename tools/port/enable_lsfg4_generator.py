@@ -159,12 +159,12 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_test.c",
-    '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\\n',
-    '    { "generator", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "MOTION", "FSR3", "LOSSLESS" } },\\n',
+    '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\n',
+    '    { "generator", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "MOTION", "FSR3", "LOSSLESS" } },\n',
 )
 replace_once(
     "tests/host/gametab_test.c",
-    '    { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game\'s UI mark", "Always", "None" } },\\n',
+    '    { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game\'s UI mark", "Always", "None" } },\n',
     "",
 )
 replace_once(
