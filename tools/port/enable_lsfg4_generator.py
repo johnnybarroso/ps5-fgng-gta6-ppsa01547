@@ -24,7 +24,7 @@ replace_once(
 replace_once(
     "switches/switches.def",
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
-    """NG_MENU(generator, "Generator", "MOTION: original. FSR3: AMD. LOSSLESS: LSFG4; create lsfg4.ngp with Lossless Scaling 4.0; copy to /data/ps5-fg-ng/.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "MOTION. FSR3: AMD. LOSSLESS: LSFG4; make lsfg4.ngp via Lossless Scaling 4.0; copy to /data/ps5-fg-ng/.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
 replace_once(
     "core/show.c",
@@ -72,11 +72,6 @@ replace_once(
 for version in ("01.002.001", "01.003.001"):
     p = Path("games/gta6") / version / "gametab.py"
     src = p.read_text(encoding="utf-8")
-    # Put the Frame Generation section in the reserved menu block, not the
-    # game's tight free-data region: the LOSSLESS option text needs 8 bytes.
-    if src.count("BASE_ROWS = 18") != 1:
-        raise SystemExit(f"{p}: expected the known 18-row base layout")
-    src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 1")
     old = '"generator": 0x2DB6307E, "mode":'
     new = '"generator": 0x12CE3FA6, "mode":'
     if src.count(old) != 1:
@@ -181,6 +176,24 @@ replace_once(
     "tests/host/gametab_test.c",
     '"generator 0x2db6307e, "',
     '"generator 0x12ce3fa6, "',
+)
+
+replace_once(
+    "tests/host/gametab_test.c",
+    '''        EXPECT(row("render")->values && row("render")->values[0] == 0 && row("generator")->values &&
+               row("generator")->values[0] == 0);''',
+    '''        EXPECT(row("render")->values && row("render")->values[0] == 0 &&
+               row("generator")->list == 0x12ce3fa6 && !row("generator")->values);''',
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "text_object(0x57d214fa)",
+    "text_object(0x5b9b9e2d)",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
+    "game_menu_lists=17 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
 )
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
