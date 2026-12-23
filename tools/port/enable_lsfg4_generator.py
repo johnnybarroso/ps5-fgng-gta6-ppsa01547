@@ -271,25 +271,26 @@ p.write_text(src, encoding="utf-8")
 replace_once("loader/preset.c", "return sf.lines + sf.gen;", "return sf.lines;")
 p = Path("loader/preset.c")
 src = p.read_text(encoding="utf-8")
-anchor = '            n += snprintf(out + n, cap - (size_t)n, "%d line%s of generator=2 written as generator=0'
-if src.count(anchor) != 1:
+status_anchor = '            n += snprintf(out + n, cap - (size_t)n, "%d line%s of generator=2 written as generator=0'
+if src.count(status_anchor) != 1:
     raise SystemExit("loader/preset.c: expected one legacy status message")
-pos = src.index(anchor)
+pos = src.index(status_anchor)
 start = src.rfind("        if (n > 0 && (size_t)n < cap)", 0, pos)
-end_anchor = '                          sf.gen == 1 ? "" : "s");'
+end_anchor = "        break;\n    default:"
 end = src.find(end_anchor, pos)
 if start < 0 or end < 0:
     raise SystemExit("loader/preset.c: could not isolate legacy status message")
-end += len(end_anchor)
 new_status = (
     '        if (n > 0 && (size_t)n < cap)\n'
-    '            n += snprintf(out + n, cap - (size_t)n, "Generator 2 is LOSSLESS in this build; Generator values stay as written\\\\n");'
+    '            n += snprintf(out + n, cap - (size_t)n, "Generator 2 is LOSSLESS in this build; Generator values stay as written\\\\n");\n'
 )
 src = src[:start] + new_status + src[end:]
-old = "a line generator=2 is not read (the preset or the default decides the "
+# The migration failure explanation must not claim that generator=2 is unreadable.
+old = 'a line generator=2 is not read (the preset or the default decides the '
+new = 'Generator 2 is LOSSLESS in this build; generator values remain readable'
 if src.count(old) != 1:
     raise SystemExit("loader/preset.c: expected one legacy generator refusal explanation")
-src = src.replace(old, "Generator 2 is LOSSLESS in this build; generator values remain readable")
+src = src.replace(old, new)
 old_tail = '"Generator)\\\\n", sf.from, NG_SETTINGS_VERSION,'
 if src.count(old_tail) != 1:
     raise SystemExit("loader/preset.c: expected one legacy generator status suffix")
