@@ -188,6 +188,17 @@ replace_once(
     "# NG settings file version 6. A line behind # follows ",
 )
 
+# With explicit mode selection, MOTION does not probe or report the LSFG4 pack.
+# The no-file baseline therefore has an untouched (zero) pack report, not the
+# old automatic-pack NG_PACK_UNFIT/NG_PACK_NO_FILE status.
+replace_once(
+    "tests/host/pack_test.h",
+    """    EXPECT(base.rep.state == NG_PACK_UNFIT && base.rep.why == NG_PACK_NO_FILE && base.rep.there == 0 && base.rep.starts == 0 &&
+           base.rep.retries == 0);""",
+    """    EXPECT(base.rep.state == 0 && base.rep.why == 0 && base.rep.there == 0 && base.rep.starts == 0 &&
+           base.rep.retries == 0);""",
+)
+
 # Pack host tests used generator=0 for the old automatic pack path. With the explicit
 # selector, pack execution is LOSSLESS=2; keep the two baseline no-file MOTION cases at 0.
 p = Path("tests/host/pack_test.h")
