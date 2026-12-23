@@ -15,9 +15,8 @@ Do not copy GTA VI addresses or patch bytes from `PPSA38500 01.002.001`. Do not 
 
 ## Evidence from the supplied runtime material
 
-- `ps5-lsfg-ok.txt` says: `LSFG backend initialized inside the game`.
-- `ps5-lsfg-dbg.txt` records repeated compute-pipeline creation and shader compilation reaching `w4 compiled` / `c7 deep done`. This supports backend/pipeline initialization, but alone does not prove that generated frames were presented correctly.
-- The supplied `report.txt` identifies a separate test build as `ps5-fg one payload`, reports `Lossless.dll: Lossless Scaling 3.2.2.0, OK`, and shows LSFG enabled. The FGNG LSFG4 builder snapshot in the supplied source tree identifies its expected DLL as file version `3.3.0.0`. Do not treat that 3.2.2.0 run as validation of the FGNG LSFG4 pack path.
+- `ps5-lsfg-ok.txt` contains the line `LSFG backend initialized inside the game`, and `ps5-lsfg-dbg.txt` records compute-pipeline creation and shader compilation. However, the supplied `report.txt` identifies that run as a separate `ps5-fg one payload` build for `PPSA38500 01.002.001`, using `Lossless.dll: Lossless Scaling 3.2.2.0`. It is not evidence that FGNG's LSFG4 backend was integrated or that LSFG4 frames were presented correctly on the target `PPSA01547 01.003.001`.
+- The FGNG LSFG4 builder snapshot in the supplied source tree identifies its expected DLL as file version `3.3.0.0`. The separate 3.2.2.0 test must not be treated as validation of the FGNG LSFG4 pack path.
 - The supplied `status.txt` reports `state=stopped` and `why=the register import is not where version 01.003.001 has it`. The associated register-probe output shows the expected stub/slot signature did not match at the tested candidate address. This is a GTA VI target-profile blocker, distinct from LSFG shader/backend initialization.
 - The repository's target profile remains `research_required`, with no verified patch sites and no runtime image base. This is intentional; it must not be marked verified until the complete profile is validated.
 
