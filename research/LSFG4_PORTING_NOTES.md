@@ -59,6 +59,21 @@ A focused host-test pass was attempted against the supplied upstream-main source
 - The overall make invocation exceeded the environment's execution window while generating pause-image assets / running the QR decode follow-up. Therefore the full host suite is not recorded as passed.
 - The LSFG4-specific `test_pack.js` requires local Lossless Scaling kit `.ngs` files and an optional owner-supplied `Lossless.dll`; those private inputs were not supplied to this test invocation. Running it without arguments is invalid and is not counted as a test result.
 
+
+## Critical correction: PR #279 original profile vs. incorrectly rebased ELF
+
+A later supplied package, `FGNG-GTA6-PPSA01547-01.003.001-PR279-CORRIGIDO.zip`, contains the original PR #279 ELF (SHA-256 `465435e0ec9376604746a3948af736df8b83a832133ffe5ba5ed8516311264e3`) and a console Probe V3 report. This evidence resolves the earlier apparent register-import blocker for the original PR #279 profile:
+
+- Probe V3 observed mapbase `0x00400000`.
+- Runtime register stub: `0x092C78D0`; image-relative offset `0x08EC78D0`.
+- Runtime register slot: `0x0A746B20`; image-relative offset `0x0A346B20`.
+- Stub bytes: `FF 25 4A F2 47 01`; resolved jump destination `0x0A746B20`.
+- The slot contained `0x000000080053D8B0`; `target_matches_slot=yes`.
+
+The previous rebased ELF in `FGNG-GTA6-PPSA01547-01.003.001-PACKAGE.zip` expected stub offset `0x08F0B8D0` and slot offset `0x0A38AAA0`. The supplied correction note explicitly identifies those rebased values as incorrect. Its ELF SHA-256 is `69d77ab724acaf89f6186e2f79e39e42688e80e628faf7f95d7fe57631705d2f`. Do not use or build upon that rebased artifact.
+
+This corrects the earlier status interpretation: the register-import failure belongs to the incorrectly rebased artifact, not proof that the original PR #279 profile is wrong. Probe V3 confirms only this register import; it does not validate all hooks, LSFG4 integration, frame presentation, or stability. The original PR #279 ELF remains a separate FGNG/MOTION-FSR baseline, not an LSFG4 build.
+
 ## Current status
 
 Research and branch setup only. No target-specific hook or patch has been marked verified, no production ELF has been built, and no successful LSFG4 frame-presentation test is claimed.
