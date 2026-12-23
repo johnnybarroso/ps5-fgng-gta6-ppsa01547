@@ -76,7 +76,9 @@ jobs:
           git diff -- loader/patch.c tests/host/versions_test.c tests/host/motion_test.cpp > ../integration-fixes.patch
       - name: Run complete host test suite
         working-directory: source
-        run: make -j2 test
+        env:
+          PYTHONFAULTHANDLER: "1"
+        run: make -j1 test
       - name: Install pinned PS5 payload SDK v0.50
         shell: bash
         run: |
