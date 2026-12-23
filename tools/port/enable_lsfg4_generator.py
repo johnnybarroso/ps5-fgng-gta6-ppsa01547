@@ -223,7 +223,7 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_test.c",
-    "game_menu_lists=17 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
+    "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
     "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
 )
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
