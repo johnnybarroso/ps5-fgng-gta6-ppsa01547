@@ -21,8 +21,8 @@ replace_once(
 )
 replace_once(
     "switches/switches.def",
-    'NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)',
-    'NG_MENU(generator, "Generator", "How the added frames are made. MOTION uses the game's motion and depth; FSR3 uses the least GPU time; LOSSLESS uses the LSFG 4.0 pack.", "0:MOTION|1:FSR3|2:LOSSLESS", LIVE)',
+    """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
+    """NG_MENU(generator, "Generator", "How the added frames are made. MOTION uses the game's motion and depth; FSR3 uses the least GPU time; LOSSLESS uses the LSFG 4.0 pack.", "0:MOTION|1:FSR3|2:LOSSLESS", LIVE)""",
 )
 replace_once(
     "core/show.c",
