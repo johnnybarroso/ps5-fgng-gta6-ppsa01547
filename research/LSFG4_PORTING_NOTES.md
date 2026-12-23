@@ -49,6 +49,16 @@ The uploaded `ps5-fgng-main.zip` contains an FGNG source snapshot (archive commi
 - A raw byte scan of the ELF finds many indirect-jump patterns in executable data, including large regular thunk tables. A byte-pattern hit alone cannot identify the correct display-buffer registration import: the runtime address reported by the probe and the ELF's file/virtual-address mapping have not yet been reconciled. No candidate from that scan has been promoted to a patch site.
 - The target probe's read-only result therefore remains insufficient to define `.register_stub` / `.register_slot`. Reusing the legacy values in `games/gta6/game.c` would be unsafe because that source profile is explicitly for `PPSA38500 01.002.001`.
 
+
+## Host-test status (upstream main snapshot)
+
+A focused host-test pass was attempted against the supplied upstream-main source snapshot, not against an LSFG4-integrated target build:
+
+- Executed successfully in this pass: `fence_test`, `undo_test`, `hold_test`, `blackbox_test`, `uiscan_test`, `budget_test`, `hud_test`, and the `qr_test` binary (83 codes read back).
+- Existing up-to-date targets: `gpu_test`, `place_test`, release `patch_test`, and release `gametab_test` were already present in the build tree; make did not rebuild them in this pass.
+- The overall make invocation exceeded the environment's execution window while generating pause-image assets / running the QR decode follow-up. Therefore the full host suite is not recorded as passed.
+- The LSFG4-specific `test_pack.js` requires local Lossless Scaling kit `.ngs` files and an optional owner-supplied `Lossless.dll`; those private inputs were not supplied to this test invocation. Running it without arguments is invalid and is not counted as a test result.
+
 ## Current status
 
 Research and branch setup only. No target-specific hook or patch has been marked verified, no production ELF has been built, and no successful LSFG4 frame-presentation test is claimed.
