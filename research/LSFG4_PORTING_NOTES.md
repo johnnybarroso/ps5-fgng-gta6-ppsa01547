@@ -74,6 +74,32 @@ The previous rebased ELF in `FGNG-GTA6-PPSA01547-01.003.001-PACKAGE.zip` expecte
 
 This corrects the earlier status interpretation: the register-import failure belongs to the incorrectly rebased artifact, not proof that the original PR #279 profile is wrong. Probe V3 confirms only this register import; it does not validate all hooks, LSFG4 integration, frame presentation, or stability. The original PR #279 ELF remains a separate FGNG/MOTION-FSR baseline, not an LSFG4 build.
 
+
+## Source-lineage audit: LSFG4 branch versus GTA VI multi-version PR #281
+
+The upstream source comparison establishes that the correct integration base is not the standalone PR #279 branch. PR #281 stacks on PR #279 and adds the multi-version loader architecture; it is the relevant GTA VI integration baseline.
+
+Evidence from the upstream PR descriptions and source comparison:
+
+- PR #281 is based on `jamesst20/ps5-fgng:restructure/version-folders` and contains the PPSA01547 / 01.003.001 profile in `games/gta6/01.003.001/`. It adds profile selection by the runtime register-import shape, title arrays, per-version patch sets and game tabs. Its console validation reports PPSA01547 01.003.001 selected by register slot `0xa746b20` on a PS5 Pro / firmware 13.00.
+- The upstream `lsfg4` branch still has the older single-title `struct ng_game.title_id` model and a single `ng_game_gta6` registration. Its `loader/inject.c` does not contain PR #281's `version_of()` selection path. Its `games/games.c` and `games/patch_sets.c` likewise register only one profile.
+- The LSFG4 branch does contain the runtime pack/graph implementation (`core/pack.c`, `gpu/ng_graph.c`, `common/ng_pack.h`) and changes the core/loader/Makefile. PR #281 contains the version-aware loader/profile changes but not the LSFG4 runtime backend.
+- Therefore the integration is a two-parent source reconciliation: retain PR #281's multi-version architecture and target-specific 01.003.001 profile, then port the LSFG4 backend and its related core/loader/Makefile changes. Blindly replacing PR #281 files with `lsfg4` versions would regress title/version selection and could cause the wrong GTA VI profile to be selected.
+
+Important target evidence:
+- PR #281's version-selection report records the 01.003.001 register slot as runtime address `0xa746b20`, matching the supplied Probe V3 result (`target_matches_slot=yes`).
+- PR #281 states that the profile was console-tested on PS5 Pro firmware 13.00. The user separately confirmed the original multi-version build on a base PS5 firmware 13.40. These are distinct test environments and should remain separately attributed.
+- PR #281's own notes state that its maintainers had not yet run a full PSBC build for that branch; they reused the 1.0.0 core image and stubs while compiling the loader. A full build is therefore still required after merging LSFG4.
+
+## Integration gates after source reconciliation
+
+1. Start from the PR #281 multi-version branch, not the single-profile LSFG4 branch.
+2. Port LSFG4 pack file format, validation, graph scheduling, GPU resource lifecycle, and MOTION fallback into the PR #281 code.
+3. Preserve the `version_of()` logic and the 01.003.001 profile selection based on the confirmed register stub/slot shape.
+4. Merge the version-aware game profile, patch table, Settings-tab generation, and tests without importing 01.002.001 addresses into the 01.003.001 profile.
+5. Run all host tests, including LSFG4 pack/graph tests and PR #281's version-selection tests, then build the full PS5 core, shaders, stubs and loader with the exact toolchain.
+6. Inspect the resulting ELF and verify it includes both the multi-version profile selector and LSFG4 backend. Console QA remains required for generated-frame presentation, pacing, memory headroom and stability on the user's base PS5 / 13.40.
+
 ## Current status
 
 Research and branch setup only. No target-specific hook or patch has been marked verified, no production ELF has been built, and no successful LSFG4 frame-presentation test is claimed.
