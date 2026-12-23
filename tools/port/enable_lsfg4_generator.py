@@ -204,6 +204,15 @@ replace_once(
 #define NG_SETTINGS_MARK_LINE NG_SETTINGS_MARK "6. A line behind # follows NG's default, also a later one. Keep this line.\\n" """,
 )
 replace_once(
+    "loader/preset.h",
+    """ * - before version 5 (also beta1's): each active line generator=2 is written as generator=0, the rest of the line as
+ *   it was. Generator 2 was LSFG, which NG no longer has; it ran MOTION wherever its file was missing, so MOTION stays
+ *   the player's choice (a preset does not take the row over). In a file of version 5 a 2 is out of range: refused, as
+ *   any such value.""",
+    """ * - in this LSFG4 build: generator=2 is in range and selects LOSSLESS (LSFG 4.0). It stays as written when a file
+ *   from an earlier version is migrated; it is not changed to generator=0.""",
+)
+replace_once(
     "loader/preset.c",
     """ * report then, set back to 0; Write Report On or Off now): its line in an older file goes behind a # once. Version 4:
  * the same for web_qr, which the loader set back to 0 by itself before (Phone Settings (QR Code) stays as set now).
