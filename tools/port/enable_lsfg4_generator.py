@@ -269,32 +269,33 @@ src = src[:i] + common + src[j:]
 p.write_text(src, encoding="utf-8")
 
 replace_once("loader/preset.c", "return sf.lines + sf.gen;", "return sf.lines;")
-replace_once(
-    "loader/preset.c",
-    """        if (n > 0 && (size_t)n < cap)
-            n += snprintf(out + n, cap - (size_t)n, "%d line%s of generator=2 written as generator=0 (before version 5 "
-                          "Generator 2 was LSFG, which NG no longer has), so Generator is MOTION\\\\n", sf.gen,
-                          sf.gen == 1 ? "" : "s");""",
-    """        if (n > 0 && (size_t)n < cap)
-            n += snprintf(out + n, cap - (size_t)n, "Generator 2 is LOSSLESS in this build; Generator values stay as written\\\\n");""",
+p = Path("loader/preset.c")
+src = p.read_text(encoding="utf-8")
+anchor = '            n += snprintf(out + n, cap - (size_t)n, "%d line%s of generator=2 written as generator=0'
+if src.count(anchor) != 1:
+    raise SystemExit("loader/preset.c: expected one legacy status message")
+pos = src.index(anchor)
+start = src.rfind("        if (n > 0 && (size_t)n < cap)", 0, pos)
+end_anchor = '                          sf.gen == 1 ? "" : "s");'
+end = src.find(end_anchor, pos)
+if start < 0 or end < 0:
+    raise SystemExit("loader/preset.c: could not isolate legacy status message")
+end += len(end_anchor)
+new_status = (
+    '        if (n > 0 && (size_t)n < cap)\n'
+    '            n += snprintf(out + n, cap - (size_t)n, "Generator 2 is LOSSLESS in this build; Generator values stay as written\\\\n");'
 )
-replace_once(
-    "loader/preset.c",
-    """            n = snprintf(out, cap, "settings_file=version %d, and it could NOT be brought to version %d: %s. Its lines "
-                         "stay as written, so %s%sa line generator=2 is not read (the preset or the default decides the "
-                         "Generator)\\\\n", sf.from, NG_SETTINGS_VERSION,
-                         sf.state == SF_CUT ? "the file is 8 KiB or more" : "it could not be written",
-                         sf.from < 3 ? "a line report=0 left by Write Report before version 3 keeps Write Report Off, " : "",
-                         sf.from < 4 ? "a line web_qr=0 left by the loader before version 4 keeps Phone Settings Off, and "
-                                     : "");""",
-    """            n = snprintf(out, cap, "settings_file=version %d, and it could NOT be brought to version %d: %s. Its lines "
-                         "stay as written, so %s%sGenerator 2 is LOSSLESS in this build; generator values remain readable\\\\n",
-                         sf.from, NG_SETTINGS_VERSION,
-                         sf.state == SF_CUT ? "the file is 8 KiB or more" : "it could not be written",
-                         sf.from < 3 ? "a line report=0 left by Write Report before version 3 keeps Write Report Off, " : "",
-                         sf.from < 4 ? "a line web_qr=0 left by the loader before version 4 keeps Phone Settings Off, and "
-                                     : "");""",
-)
+src = src[:start] + new_status + src[end:]
+old = "a line generator=2 is not read (the preset or the default decides the "
+if src.count(old) != 1:
+    raise SystemExit("loader/preset.c: expected one legacy generator refusal explanation")
+src = src.replace(old, "Generator 2 is LOSSLESS in this build; generator values remain readable")
+old_tail = '"Generator)\\\\n", sf.from, NG_SETTINGS_VERSION,'
+if src.count(old_tail) != 1:
+    raise SystemExit("loader/preset.c: expected one legacy generator status suffix")
+src = src.replace(old_tail, '"\\\\n", sf.from, NG_SETTINGS_VERSION,')
+p.write_text(src, encoding="utf-8")
+
 # Update the migration tests: v6 is current, v7 is a later file, and generator=2 is preserved.
 p = Path("tests/host/extras_test.c")
 src = p.read_text(encoding="utf-8")
