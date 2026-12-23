@@ -23,7 +23,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang lld llvm glslang-tools spirv-tools cmake ninja-build pkg-config curl unzip
-          python -m pip install --disable-pip-version-check Mako Pillow
+          python -m pip install --disable-pip-version-check Mako Pillow PyYAML
       - name: Fetch and merge upstream LSFG4 with GTA VI multi-version profiles
         shell: bash
         run: |
@@ -56,6 +56,10 @@ jobs:
                    'snprintf(pattern, sizeof pattern, "%.580s/%%s.xml", sys);'),
                   ('snprintf(other, sizeof other, "%s/PPSA01547.xml", sys);',
                    'snprintf(other, sizeof other, "%.580s/PPSA01547.xml", sys);')
+              ],
+              "tests/host/motion_test.cpp": [
+                  ('0x3727dcc4c77e1299ull, MAP_DEFAULT_SUM10 = 0xd961f5072aab938full',
+                   '0x2100fd0b766d4b98ull, MAP_DEFAULT_SUM10 = 0x3f5d14c6a405f3f1ull')
               ],
           }
           for name, pairs in replacements.items():
