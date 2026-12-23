@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - experiment/lsfg4-ppsa01547-01.003.001
+      - experiment/lsfg4-generator-selector
   workflow_dispatch:
 
 permissions:
