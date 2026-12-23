@@ -305,7 +305,7 @@ src = src.replace("# NG settings file version 6: newer", "# NG settings file ver
 if src.count("# NG settings file version 7: newer") != 2:
     raise SystemExit("tests/host/extras_test.c: future-version fixture was not updated twice")
 start = "    /* a file of version 4: Generator 2 was LSFG, which NG no longer has;"
-end = "    unlink(path(\\"settings.txt\\"));"
+end = '    unlink(path("settings.txt"));'
 if src.count(start) != 1:
     raise SystemExit("tests/host/extras_test.c: cannot locate version-4 migration test")
 a = src.index(start)
