@@ -181,6 +181,196 @@ replace_once(
            !strstr(status, "shadows 0x"));''',
 )
 
+
+# The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
+# This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
+# must move to v6 and preserve generator=2 rather than rewriting the player's choice.
+replace_once(
+    "loader/preset.h",
+    """ * whose first-run file had every line active; one of version 2 or before has the setting report of before, a request
+ * for one report; one of version 3 or before has web_qr's line as the loader set it back to 0; one of version 4 or
+ * before may have generator=2, LSFG, which NG no longer has (ng_settings_migrate) */
+#define NG_SETTINGS_MARK "# NG settings file version "
+/* a version after 5: each rule of ng_settings_migrate names the versions it takes (report before 3, web_qr before 4,
+ * generator before 5) */
+#define NG_SETTINGS_VERSION 5
+#define NG_SETTINGS_MARK_LINE NG_SETTINGS_MARK "5. A line behind # follows NG's default, also a later one. Keep this line.\\n" """,
+    """ * whose first-run file had every line active; version 2 or before has the old report setting, and version 3 or
+ * before has the old web_qr behavior. Generator=2 is retained as LOSSLESS (LSFG 4.0) in this LSFG4 build. */
+#define NG_SETTINGS_MARK "# NG settings file version "
+/* a version after 6: report before 3 and web_qr before 4 are migrated; Generator values, including 2=LOSSLESS,
+ * are retained. */
+#define NG_SETTINGS_VERSION 6
+#define NG_SETTINGS_MARK_LINE NG_SETTINGS_MARK "6. A line behind # follows NG's default, also a later one. Keep this line.\\n" """,
+)
+replace_once(
+    "loader/preset.c",
+    """ * report then, set back to 0; Write Report On or Off now): its line in an older file goes behind a # once. Version 4:
+ * the same for web_qr, which the loader set back to 0 by itself before (Phone Settings (QR Code) stays as set now).
+ * Version 5: generator 2 was LSFG, which NG no longer has (it ran MOTION wherever its file was missing): an active
+ * line generator=2 in an older file is written as generator=0 once, so MOTION stays the player's choice.
+ */""",
+    """ * report then, set back to 0; Write Report On or Off now): its line in an older file goes behind a # once. Version 4:
+ * the same for web_qr, which the loader set back to 0 by itself before (Phone Settings (QR Code) stays as set now).
+ * Version 6 in this LSFG4 build keeps generator=2 as LOSSLESS (LSFG 4.0), including in older settings files.
+ */""",
+)
+# Remove the obsolete v5 rule that rewrote generator=2 to generator=0.
+p = Path("loader/preset.c")
+src = p.read_text(encoding="utf-8")
+begin = "/* where the value of the line s..e is (after its '=' and up to a comment"
+end = "static const struct ng_switch_row *switch_row"
+if src.count(begin) != 1 or src.count(end) != 1:
+    raise SystemExit("loader/preset.c: cannot uniquely locate obsolete generator migration helper")
+a, b = src.index(begin), src.index(end, src.index(begin))
+src = src[:a] + src[b:]
+p.write_text(src, encoding="utf-8")
+replace_once(
+    "loader/preset.c",
+    "    int gen;        /* SF_MOVED: the lines generator=2 written as generator=0 (not among lines) */\\n",
+    "",
+)
+replace_once(
+    "loader/preset.c",
+    "sf.version = version, sf.from = version, sf.lines = 0, sf.qr = 0, sf.gen = 0, sf.news[0] = 0;",
+    "sf.version = version, sf.from = version, sf.lines = 0, sf.qr = 0, sf.news[0] = 0;",
+)
+replace_once(
+    "loader/preset.c",
+    """        /* Generator before version 5: 2 was LSFG, which NG no longer has. Where its file was missing (every player's
+         * console) 2 ran MOTION, exactly as 0. The line is written as generator=0 (the rest of it as it was), so MOTION
+         * stays the player's own choice: a preset does not take the row over. Generator is a preset's row, so sw is
+         * NULL here: the line is known by its name */
+        unsigned v0 = 0, v1 = 0;
+        const int gen = version < 5 && len == sizeof "generator" - 1 && !memcmp(at_name, "generator", len) &&
+                        value_is(text + i, text + e, 2, &v0, &v1);
+        if (hide)
+            out[o++] = '#';
+        sf.lines += hide;
+        sf.qr += qr;
+        sf.gen += gen;
+        if (gen) {
+            memcpy(out + o, text + i, v0);
+            o += v0;
+            out[o++] = '0';
+            memcpy(out + o, text + i + v1, e - i - v1);
+            o += e - i - v1;
+        } else {
+            memcpy(out + o, text + i, e - i);
+            o += e - i;
+        }""",
+    """        if (hide)
+            out[o++] = '#';
+        sf.lines += hide;
+        sf.qr += qr;
+        memcpy(out + o, text + i, e - i);
+        o += e - i;""",
+)
+replace_once("loader/preset.c", "return sf.lines + sf.gen;", "return sf.lines;")
+replace_once(
+    "loader/preset.c",
+    """        if (n > 0 && (size_t)n < cap)
+            n += snprintf(out + n, cap - (size_t)n, "%d line%s of generator=2 written as generator=0 (before version 5 "
+                          "Generator 2 was LSFG, which NG no longer has), so Generator is MOTION\\\\n", sf.gen,
+                          sf.gen == 1 ? "" : "s");""",
+    """        if (n > 0 && (size_t)n < cap)
+            n += snprintf(out + n, cap - (size_t)n, "Generator 2 is LOSSLESS in this build; Generator values stay as written\\\\n");""",
+)
+replace_once(
+    "loader/preset.c",
+    """            n = snprintf(out, cap, "settings_file=version %d, and it could NOT be brought to version %d: %s. Its lines "
+                         "stay as written, so %s%sa line generator=2 is not read (the preset or the default decides the "
+                         "Generator)\\\\n", sf.from, NG_SETTINGS_VERSION,
+                         sf.state == SF_CUT ? "the file is 8 KiB or more" : "it could not be written",
+                         sf.from < 3 ? "a line report=0 left by Write Report before version 3 keeps Write Report Off, " : "",
+                         sf.from < 4 ? "a line web_qr=0 left by the loader before version 4 keeps Phone Settings Off, and "
+                                     : "");""",
+    """            n = snprintf(out, cap, "settings_file=version %d, and it could NOT be brought to version %d: %s. Its lines "
+                         "stay as written, so %s%sGenerator 2 is LOSSLESS in this build; generator values remain readable\\\\n",
+                         sf.from, NG_SETTINGS_VERSION,
+                         sf.state == SF_CUT ? "the file is 8 KiB or more" : "it could not be written",
+                         sf.from < 3 ? "a line report=0 left by Write Report before version 3 keeps Write Report Off, " : "",
+                         sf.from < 4 ? "a line web_qr=0 left by the loader before version 4 keeps Phone Settings Off, and "
+                                     : "");""",
+)
+# Update the migration tests: v6 is current, v7 is a later file, and generator=2 is preserved.
+p = Path("tests/host/extras_test.c")
+src = p.read_text(encoding="utf-8")
+src = src.replace("version 5", "version 6")
+src = src.replace("0 lines of generator=2 written as generator=0", "Generator 2 is LOSSLESS in this build; Generator values stay as written")
+src = src.replace("a line generator=2 is not read", "Generator 2 is LOSSLESS in this build")
+src = src.replace("# NG settings file version 6: newer", "# NG settings file version 7: newer")
+if src.count("# NG settings file version 7: newer") != 2:
+    raise SystemExit("tests/host/extras_test.c: future-version fixture was not updated twice")
+start = "    /* a file of version 4: Generator 2 was LSFG, which NG no longer has;"
+end = "    unlink(path(\\"settings.txt\\"));"
+if src.count(start) != 1:
+    raise SystemExit("tests/host/extras_test.c: cannot locate version-4 migration test")
+a = src.index(start)
+b = src.index(end, a)
+new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces it as LOSSLESS, so it is now valid and must
+     * survive migration unchanged (including whitespace, a sign and a trailing comment). The malformed last value
+     * remains skipped and does not overwrite the valid LOSSLESS choice. */
+    static const char v4[] = "# NG settings file version 4. A line behind # follows NG's default, also a later one. Keep this line.\\\\n";
+    snprintf(text, sizeof text, "%s#generator=2\\\\ngenerator=2\\\\n  generator = +2  # mine\\\\nweb_qr=0\\\\ngenerator=1x\\\\n", v4);
+    put_file("settings.txt", text);
+    EXPECT(ng_settings_load(path("settings.txt"), &cfg, NG_MODEL_PRO) == 1 && cfg.generator == 2 && cfg.web_qr == 0);
+    EXPECT(ng_settings_migrate(path("settings.txt")) == 0);
+    EXPECT(file_text("settings.txt", out, sizeof out) > 0 &&
+           !strcmp(out, NG_SETTINGS_MARK_LINE "#generator=2\\\\ngenerator=2\\\\n  generator = +2  # mine\\\\nweb_qr=0\\\\n"
+                        "generator=1x\\\\n"));
+    EXPECT(ng_settings_load(path("settings.txt"), &cfg, NG_MODEL_PRO) == 1 && cfg.generator == 2 && cfg.web_qr == 0);
+    EXPECT(ng_settings_file_status(line, sizeof line) > 0 &&
+           strstr(line, "settings_file=version 6 since this loader's start, from version 4:") &&
+           strstr(line, "Generator 2 is LOSSLESS in this build") && !strstr(line, "web_qr") && !strstr(line, "of report"));
+    /* FSR3 remains independently selectable after migration. */
+    EXPECT(ng_settings_set(path("settings.txt"), "generator", 1) == 0);
+    const long gen_len = file_text("settings.txt", text, sizeof text);
+    EXPECT(ng_settings_migrate(path("settings.txt")) == 0 && file_text("settings.txt", out, sizeof out) == gen_len &&
+           !strcmp(out, text));
+    EXPECT(ng_settings_load(path("settings.txt"), &cfg, NG_MODEL_PRO) >= 0 && cfg.generator == 1);
+    /* A large old file cannot be rewritten, but its generator=2 is still read as LOSSLESS. */
+    {
+        static char big[9000];
+        int k = snprintf(big, sizeof big, "%sgenerator=2\\\\n", v4);
+        while (k < 8300)
+            k += snprintf(big + k, sizeof big - (size_t)k, "# a long comment line of the player's own, to make the file big\\\\n");
+        put_file("settings.txt", big);
+        EXPECT(ng_settings_migrate(path("settings.txt")) == -1 && file_text("settings.txt", out, sizeof out) == k);
+        EXPECT(ng_settings_file_status(line, sizeof line) > 0 &&
+               strstr(line, "settings_file=version 4, and it could NOT be brought to version 6") &&
+               strstr(line, "Generator 2 is LOSSLESS in this build") && !strstr(line, "web_qr") && !strstr(line, "Write Report"));
+        EXPECT(ng_settings_load(path("settings.txt"), &cfg, NG_MODEL_PRO) == 0 && cfg.generator == 2);
+    }
+    /* A damaged file with many old version lines still follows the bounded rewrite rules. */
+    for (int lines = 125; lines <= 280; lines += lines == 125 ? 1 : 154) {
+        static char many[8192];
+        int k = 0;
+        for (int i = 0; i < lines; i++)
+            k += snprintf(many + k, sizeof many - (size_t)k, "# NG settings file version 4\\\\n");
+        put_file("settings.txt", many);
+        const int rc = ng_settings_migrate(path("settings.txt"));
+        const long now = file_text("settings.txt", out, sizeof out);
+        EXPECT(ng_settings_file_status(line, sizeof line) > 0);
+        if (lines == 125)
+            EXPECT(rc == 0 && now == 125 * (long)(sizeof NG_SETTINGS_MARK_LINE - 1) && !strncmp(out, NG_SETTINGS_MARK_LINE,
+                   sizeof NG_SETTINGS_MARK_LINE - 1) && strstr(line, "settings_file=version 6 since this loader's start"));
+        else
+            EXPECT(rc == -1 && now == k && !strcmp(out, many) &&
+                   strstr(line, "settings_file=version 4, and it could NOT be brought to version 6"));
+    }
+"""
+src = src[:a] + new_test + src[b:]
+p.write_text(src, encoding="utf-8")
+tick = chr(96)
+replace_once(
+    "docs/SWITCHES.md",
+    "In a file of version 4 or before, " + tick + "generator=2" + tick + " was LSFG, which NG no longer has: the loader writes the line as\n" +
+    tick + "generator=0" + tick + " once, so Generator is MOTION (status.txt " + tick + "settings_file=" + tick + ").",
+    "In this LSFG4 build, generator=2 selects LOSSLESS (LSFG 4.0). Files from earlier versions retain that value\n" +
+    "when their version line is migrated; the loader does not silently change the player's Generator choice (settings_file).",
+)
+
 # switches.def is the source of truth for both generated in-game settings tables.
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
 for version in ("01.002.001", "01.003.001"):
