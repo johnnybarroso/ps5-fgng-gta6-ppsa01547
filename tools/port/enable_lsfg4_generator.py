@@ -254,17 +254,17 @@ end = "    if (write_whole(path, out, o) != 0) {"
 if src.count(begin) != 1 or src.count(end) != 1:
     raise SystemExit("loader/preset.c: cannot uniquely locate legacy generator rewrite")
 i, j = src.index(begin), src.index(end, src.index(begin))
-common = (
-    "        if (hide)\\n"
-    "            out[o++] = '#';\\n"
-    "        sf.lines += hide;\\n"
-    "        sf.qr += qr;\\n"
-    "        memcpy(out + o, text + i, e - i);\\n"
-    "        o += e - i;\\n"
-    "        out[o++] = '\\n';\\n"
-    "        i = e + 1;\\n"
-    "    }\\n"
-)
+common = "\n".join([
+    "        if (hide)",
+    "            out[o++] = '#';",
+    "        sf.lines += hide;",
+    "        sf.qr += qr;",
+    "        memcpy(out + o, text + i, e - i);",
+    "        o += e - i;",
+    "        out[o++] = '" + chr(92) + "n';",
+    "        i = e + 1;",
+    "    }",
+]) + "\n"
 src = src[:i] + common + src[j:]
 p.write_text(src, encoding="utf-8")
 
