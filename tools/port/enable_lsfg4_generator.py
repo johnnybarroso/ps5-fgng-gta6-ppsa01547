@@ -24,7 +24,7 @@ replace_once(
 replace_once(
     "switches/switches.def",
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
-    """NG_MENU(generator, "Generator", "MOTION: original. FSR3: AMD. LOSSLESS: LSFG4; make lsfg4.ngp from your Lossless Scaling 4.0; copy to /data/ps5-fg-ng/. Missing: MOTION.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "MOTION: original. FSR3: AMD. LOSSLESS: LSFG4; create lsfg4.ngp with Lossless Scaling 4.0; copy to /data/ps5-fg-ng/.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
 replace_once(
     "core/show.c",
