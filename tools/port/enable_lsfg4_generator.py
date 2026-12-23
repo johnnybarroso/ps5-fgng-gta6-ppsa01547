@@ -196,8 +196,8 @@ start = src.index("    /* c. the pack, 30 to 60:")
 end = src.index("\n}", start)
 section = src[start:end]
 count = section.count(".generator = 0")
-if count != 17:
-    raise SystemExit(f"tests/host/pack_test.h: expected 17 pack-mode fixtures, found {count}")
+if count != 19:
+    raise SystemExit(f"tests/host/pack_test.h: expected 19 pack-mode fixtures, found {count}")
 section = section.replace(".generator = 0", ".generator = 2")
 src = src[:start] + section + src[end:]
 old = "            t->s->cfg.generator = !t->s->cfg.generator, t->s->cfg_set = 1;"
