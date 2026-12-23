@@ -67,6 +67,16 @@ replace_once(
     "   generator, and Generator = FSR3 selects FSR3. The setting is live, so you can switch among all three while the\n"
     "   game runs. If the LOSSLESS pack is missing or cannot run, FGNG falls back to MOTION.\n",
 )
+# The upstream GTA VI profiles borrow a two-option game list for Generator. LOSSLESS
+# adds a third value, so that borrowed list is no longer valid. Keep Generator as
+# a numeric 0..2 row and show its three meanings in the row description instead.
+for version in ("01.002.001", "01.003.001"):
+    replace_once(
+        Path("games/gta6") / version / "gametab.py",
+        '    "generator": 0x2DB6307E, ',
+        '',
+    )
+
 # switches.def is the source of truth for both generated in-game settings tables.
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
 for version in ("01.002.001", "01.003.001"):
