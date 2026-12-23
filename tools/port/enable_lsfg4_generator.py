@@ -76,7 +76,7 @@ for version in ("01.002.001", "01.003.001"):
     # game-image text allocation needed by the third option name.
     if src.count("BASE_ROWS = 18") != 1:
         raise SystemExit(f"{p}: expected the known 18-row base layout")
-    src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 17")
+    src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 18")
     old = '"generator": 0x2DB6307E, "mode":'
     new = '"generator": 0x12CE3FA6, "mode":'
     if src.count(old) != 1:
@@ -176,7 +176,7 @@ replace_once(
 replace_once(
     "tests/host/gametab_gen_test.py",
     'nb == game["BASE_ROWS"] == 18 and len(rows) > nb',
-    'nb == game["BASE_ROWS"] == 17 and len(rows) > nb',
+    'nb == game["BASE_ROWS"] == 18 and len(rows) > nb',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
@@ -186,12 +186,12 @@ replace_once(
 replace_once(
     "tests/host/gametab_test.c",
     "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
-    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 7 && options == 64",
+    "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 7 && options == 64",
 )
 replace_once(
     "tests/host/gametab_test.c",
     "T->rows_base == 18 && T->rows > T->rows_base",
-    "T->rows_base == 17 && T->rows > T->rows_base",
+    "T->rows_base == 18 && T->rows > T->rows_base",
 )
 replace_once(
     "tests/host/gametab_test.c",
@@ -214,7 +214,7 @@ replace_once(
 replace_once(
     "tests/host/gametab_test.c",
     "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
-    "game_menu_lists=17 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
+    "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
 )
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
