@@ -100,6 +100,23 @@ Important target evidence:
 5. Run all host tests, including LSFG4 pack/graph tests and PR #281's version-selection tests, then build the full PS5 core, shaders, stubs and loader with the exact toolchain.
 6. Inspect the resulting ELF and verify it includes both the multi-version profile selector and LSFG4 backend. Console QA remains required for generated-frame presentation, pacing, memory headroom and stability on the user's base PS5 / 13.40.
 
+
+## File-level merge audit
+
+The upstream comparison identifies five files modified by both PR #281 and the LSFG4 branch:
+
+| File | Required reconciliation |
+|---|---|
+| `Makefile` | Keep PR #281's two versioned game profiles, patch tables, game tabs and `versions_test`; add LSFG4 pack/graph sources and host tests from `lsfg4`. |
+| `core/show.c` | Preserve LSFG4's graph/stat presentation while retaining PR #281's profile-aware game identification/report data. |
+| `loader/extras.c` | Keep the version-aware title list and per-title PS Patch System path from PR #281; retain LSFG4 pack diagnostics and timeline reporting. |
+| `loader/screen.c` | Retain LSFG4 pack status/telemetry while preserving the version-specific game profile comments and screen pacing logic. |
+| `tests/host/extras_test.c` | Merge the new profile/title reporting expectations with the LSFG4 report/pack fields; neither side's test coverage can be dropped. |
+
+Other non-overlapping but required PR #281 files include `common/ng_game.h`, `loader/inject.c`, `loader/patch.c`, `loader/gametab.c`, `games/games.c`, `games/gametabs.c`, `games/patch_sets.c`, the versioned `games/gta6/01.003.001/` profile and the version-selection host test. LSFG4-only runtime additions include `common/ng_pack.h`, `core/pack.c`, `gpu/ng_graph.c/.h`, `tools/ngpack.py` and their host tests.
+
+A source-only line comparison confirms that the LSFG4 branch's `common/ng_game.h` still has a singular `title_id`; PR #281 changes this ABI to `title_ids[NG_GAME_TITLES]`. This is a structural API change, not a textual conflict that can be resolved by simply taking one file. All users of `title_id` must be migrated consistently, and `version_of()` must remain the authoritative profile selector.
+
 ## Current status
 
 Research and branch setup only. No target-specific hook or patch has been marked verified, no production ELF has been built, and no successful LSFG4 frame-presentation test is claimed.
