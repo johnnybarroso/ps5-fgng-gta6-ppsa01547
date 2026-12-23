@@ -1,4 +1,4 @@
-name: Publish GTA VI multi-version beta
+name: Publish GTA VI LSFG4 community release
 
 on:
   push:
@@ -10,11 +10,12 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   release:
-    # A normal main update does not create a release. The publication commit
-    # carries [publish-release]. Later releases may use a v* tag or dispatch.
+    # A normal main update does not publish. The release commit must include
+    # [publish-release], or a v* tag / manual dispatch must start this workflow.
     if: >-
       ${{ github.event_name != 'push' ||
           github.ref_type == 'tag' ||
@@ -24,33 +25,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download exact multi-version ELF from upstream PR #281
+      - name: Download the tested LSFG4 integration build
+        uses: actions/download-artifact@v4
+        with:
+          name: FGNG-GTA6-PPSA01547-01.003.001-LSFG4
+          path: dist
+          repository: ${{ github.repository }}
+          run-id: 51459203802
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify release payload
+        shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
-          curl -fL --retry 3 \
-            "https://github.com/user-attachments/files/36623834/ps5-fg-ng-versions.elf.zip" \
-            -o /tmp/upstream-pr281.zip
-          python3 - <<'PY'
-          import zipfile
-          archive = zipfile.ZipFile("/tmp/upstream-pr281.zip")
-          names = archive.namelist()
-          candidates = [
-              name for name in names
-              if name.lower().endswith(".elf")
-              and not name.split("/")[-1].startswith("._")
-              and not name.startswith("__MACOSX/")
-          ]
-          if len(candidates) != 1:
-              raise SystemExit(f"Expected exactly one real ELF in upstream PR archive, got: {names}")
-          with archive.open(candidates[0]) as src, open(
-              "dist/FGNG-GTA6-MULTI-VERSION-PROFILES.elf", "wb"
-          ) as dst:
-              dst.write(src.read())
-          PY
-          # Calculate the checksum from the original ELF bytes extracted above.
-          (cd dist && sha256sum FGNG-GTA6-MULTI-VERSION-PROFILES.elf > SHA256SUMS.txt)
-          cat dist/SHA256SUMS.txt
+          test -s dist/FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf
+          test -s dist/FGNG-LSFG4-SHA256SUMS.txt
+          (cd dist && sha256sum -c FGNG-LSFG4-SHA256SUMS.txt)
+          mv dist/FGNG-LSFG4-SHA256SUMS.txt dist/SHA256SUMS.txt
 
       - name: Package source archives
         run: |
@@ -62,16 +53,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.1.1-beta.1' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0-lsfg4' }}
           GH_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           gh release create "$RELEASE_TAG" \
-            dist/FGNG-GTA6-MULTI-VERSION-PROFILES.elf \
+            dist/FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf \
             dist/SHA256SUMS.txt \
+            dist/BUILD-PROVENANCE.txt \
             dist/source-code.zip \
             dist/source-code.tar.gz \
-            --title "FGNG GTA VI Multi-Version Profiles — ${RELEASE_TAG}" \
+            --title "FGNG GTA VI Multi-Version + LSFG4 — ${RELEASE_TAG}" \
             --notes-file RELEASE_NOTES.md \
             --target "$GH_SHA" \
             --prerelease

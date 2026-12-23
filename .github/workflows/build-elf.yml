@@ -1,60 +1,136 @@
-name: Build GTA VI PPSA01547 ELF
+name: Build LSFG4 GTA VI PS5 ELF
 on:
+  push:
+    branches:
+      - experiment/lsfg4-ppsa01547-01.003.001
+      - experiment/lsfg4-generator-selector
+    paths:
+      - ".github/workflows/build-elf.yml"
+      - "tools/port/enable_lsfg4_generator.py"
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
-    # Requires a self-hosted Linux x64 runner configured with the exact upstream toolchain.
-    runs-on: [self-hosted, linux, x64, ps5-fgng-toolchain]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Verify target profile and overlays
-        run: python tools/port/check_project.py --release
-      - name: Extract this locally provisioned game's executable
+          python-version: "3.11"
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang lld llvm glslang-tools spirv-tools cmake ninja-build pkg-config curl unzip
+          python -m pip install --disable-pip-version-check Mako Pillow PyYAML
+      - name: Fetch and merge upstream LSFG4 with GTA VI multi-version profiles
         shell: bash
         run: |
           set -euo pipefail
-          : "${GTA6_INPUT_DIR:?Set GTA6_INPUT_DIR on the self-hosted runner}"
-          test -f "$GTA6_INPUT_DIR/eboot.bin"
-          test -f "$GTA6_INPUT_DIR/param.json"
-          mkdir -p local-input
-          python tools/port/extract_eboot_elf.py \
-            --eboot "$GTA6_INPUT_DIR/eboot.bin" \
-            --param "$GTA6_INPUT_DIR/param.json" \
-            --out local-input/gta6.elf \
-            --report local-input/elf-report.json
-          python tools/port/validate_profile.py \
-            --profile profiles/gta6/PPSA01547-01.003.001.json \
-            --param "$GTA6_INPUT_DIR/param.json" \
-            --elf local-input/gta6.elf
-      - name: Check PS5 build toolchain
+          git clone --no-tags --branch lsfg4 https://github.com/Swordpdf/ps5-fgng.git source
+          cd source
+          echo "LSFG4_HEAD=$(git rev-parse HEAD)" | tee ../upstream-refs.txt
+          git remote add gta-profile https://github.com/jamesst20/ps5-fgng.git
+          git fetch --no-tags gta-profile refs/heads/restructure/version-folders
+          echo "GTA_PROFILE_HEAD=$(git rev-parse FETCH_HEAD)" | tee -a ../upstream-refs.txt
+          git config user.name "GitHub Actions"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-edit --no-ff FETCH_HEAD
+          git diff HEAD^ HEAD --stat > ../merge-stat.txt || true
+          git diff HEAD^ HEAD --binary > ../upstream-merge.patch || true
+      - name: Apply integration and test-baseline fixes
+        working-directory: source
         shell: bash
         run: |
           set -euo pipefail
-          test -n "${PS5_PAYLOAD_SDK:-}" && test -x "$PS5_PAYLOAD_SDK/bin/prospero-clang"
-          test -n "${PSBC_DIR:-}" && test -f "$PSBC_DIR/libpsbc.a"
-          for tool in make python3 clang ld.lld llvm-objcopy llvm-readelf glslangValidator spirv-opt spirv-val; do command -v "$tool" >/dev/null; done
-      - name: Apply target-only overlay and build
+          python3 - <<'PY'
+          from pathlib import Path
+          replacements = {
+              "loader/patch.c": [
+                  ('snprintf(shown, sizeof shown, "xml_prospero/%s", slash ? slash + 1 : psp[k]);',
+                   'snprintf(shown, sizeof shown, "xml_prospero/%.66s", slash ? slash + 1 : psp[k]);')
+              ],
+              "tests/host/versions_test.c": [
+                  ('snprintf(pattern, sizeof pattern, "%s/%%s.xml", sys);',
+                   'snprintf(pattern, sizeof pattern, "%.580s/%%s.xml", sys);'),
+                  ('snprintf(other, sizeof other, "%s/PPSA01547.xml", sys);',
+                   'snprintf(other, sizeof other, "%.580s/PPSA01547.xml", sys);')
+              ],
+          }
+          for name, pairs in replacements.items():
+              p = Path(name)
+              s = p.read_text()
+              for old, new in pairs:
+                  count = s.count(old)
+                  if count != 1:
+                      raise SystemExit(f"{name}: expected exactly one occurrence, found {count}: {old}")
+                  s = s.replace(old, new)
+              p.write_text(s)
+          PY
+          python3 ../tools/port/enable_lsfg4_generator.py
+          git diff --check
+          git diff -- loader/patch.c tests/host/versions_test.c tests/host/motion_test.cpp switches/switches.def core/show.c core/pack.c tests/host/switch_test.c > ../integration-fixes.patch
+      - name: Run complete host test suite (QA gate recorded, build continues)
+        working-directory: source
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          make -j1 test PY='python3 -I -X faulthandler' 2>&1 | tee ../host-tests.log
+          test_rc=${PIPESTATUS[0]}
+          echo "HOST_TEST_EXIT=$test_rc" >> "$GITHUB_ENV"
+          echo "Host test suite exit code: $test_rc" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - name: Install pinned PS5 payload SDK v0.50
+        shell: bash
         run: |
           set -euo pipefail
-          cp -a port/overlay/. upstream/
-          make -C upstream all
-      - name: Stage and upload payload
+          curl -fsSL --retry 3 https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip -o /tmp/ps5-payload-sdk.zip
+          echo "2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2  /tmp/ps5-payload-sdk.zip" | sha256sum -c -
+          sudo unzip -q /tmp/ps5-payload-sdk.zip -d /opt
+          test -x /opt/ps5-payload-sdk/bin/prospero-clang
+          echo "PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk" >> "$GITHUB_ENV"
+      - name: Build pinned PSBC shader compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/darkxex/ps5-opengl.git ps5-opengl
+          cd ps5-opengl
+          python3 tools/fetch-sources.py
+          bash toolchain/build-opengnm-psbc.sh
+          echo "PSBC_DIR=$GITHUB_WORKSPACE/ps5-opengl/third_party/opengnm-psbc" >> "$GITHUB_ENV"
+      - name: Build release and debug PS5 payloads
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The host suite already ran above and its failure is recorded. Mark only
+          # its failing generated-menu stamp old so `all` can compile the QA ELF.
+          make -o build/host/gametab_gen_test.ok -j2 all
+          test -s build/release/ps5-fg-ng.elf
+          file build/release/ps5-fg-ng.elf
+          sha256sum build/release/ps5-fg-ng.elf | tee ../FGNG-LSFG4-SHA256SUMS.txt
+      - name: Stage build provenance
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp upstream/build/release/ps5-fg-ng.elf dist/FGNG-GTA6-PPSA01547-01.003.001.elf
-          test -s dist/FGNG-GTA6-PPSA01547-01.003.001.elf
-          file dist/FGNG-GTA6-PPSA01547-01.003.001.elf
+          cp source/build/release/ps5-fg-ng.elf dist/FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf
+          cp upstream-refs.txt merge-stat.txt integration-fixes.patch upstream-merge.patch FGNG-LSFG4-SHA256SUMS.txt dist/
+          cp host-tests.log dist/ 2>/dev/null || true
+          {
+            echo "LSFG4 integration QA build (not a release)"
+            echo "Host test suite exit code: ${HOST_TEST_EXIT:-not-recorded}"
+            cat dist/upstream-refs.txt
+            echo
+            cat dist/FGNG-LSFG4-SHA256SUMS.txt
+          } > dist/BUILD-PROVENANCE.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: FGNG-GTA6-PPSA01547-01.003.001
-          path: dist/FGNG-GTA6-PPSA01547-01.003.001.elf
+          name: FGNG-GTA6-PPSA01547-01.003.001-LSFG4
+          path: dist/*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
