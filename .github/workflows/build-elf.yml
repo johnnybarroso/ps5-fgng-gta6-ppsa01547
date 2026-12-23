@@ -68,8 +68,9 @@ jobs:
                   s = s.replace(old, new)
               p.write_text(s)
           PY
+          python3 ../tools/port/enable_lsfg4_generator.py
           git diff --check
-          git diff -- loader/patch.c tests/host/versions_test.c tests/host/motion_test.cpp > ../integration-fixes.patch
+          git diff -- loader/patch.c tests/host/versions_test.c tests/host/motion_test.cpp switches/switches.def core/show.c core/pack.c tests/host/switch_test.c > ../integration-fixes.patch
       - name: Run complete host test suite
         working-directory: source
         run: make -j1 test PY='python3 -I -X faulthandler'
