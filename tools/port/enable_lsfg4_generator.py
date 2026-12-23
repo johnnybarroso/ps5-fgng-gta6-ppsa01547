@@ -72,6 +72,11 @@ replace_once(
 for version in ("01.002.001", "01.003.001"):
     p = Path("games/gta6") / version / "gametab.py"
     src = p.read_text(encoding="utf-8")
+    # Move one trailing base row into the reserved menu block to free the small
+    # game-image text allocation needed by the third option name.
+    if src.count("BASE_ROWS = 18") != 1:
+        raise SystemExit(f"{p}: expected the known 18-row base layout")
+    src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 17")
     old = '"generator": 0x2DB6307E, "mode":'
     new = '"generator": 0x12CE3FA6, "mode":'
     if src.count(old) != 1:
@@ -166,6 +171,27 @@ replace_once(
     "tests/host/gametab_test.c",
     '    { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game\'s UI mark", "Always", "None" } },\n',
     "",
+)
+
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'nb == game["BASE_ROWS"] == 18 and len(rows) > nb',
+    'nb == game["BASE_ROWS"] == 17 and len(rows) > nb',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"the first 18 rows in the image, more in the block"',
+    '"the first 17 rows in the image, more in the block"',
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
+    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 7 && options == 64",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "T->rows_base == 18 && T->rows > T->rows_base",
+    "T->rows_base == 17 && T->rows > T->rows_base",
 )
 replace_once(
     "tests/host/gametab_test.c",
