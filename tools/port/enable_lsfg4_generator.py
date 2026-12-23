@@ -316,6 +316,7 @@ p.write_text(src, encoding="utf-8")
 p = Path("tests/host/extras_test.c")
 src = p.read_text(encoding="utf-8")
 src = src.replace("version 5", "version 6")
+src = src.replace("settings_file=version 6, of a later NG", "settings_file=version 7, of a later NG")
 src = src.replace("0 lines of generator=2 written as generator=0", "Generator 2 is LOSSLESS in this build; Generator values stay as written")
 src = src.replace("a line generator=2 is not read", "Generator 2 is LOSSLESS in this build")
 src = src.replace("# NG settings file version 6: newer", "# NG settings file version 7: newer")
@@ -330,14 +331,14 @@ b = src.index(end, a)
 new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces it as LOSSLESS, so it is now valid and must
      * survive migration unchanged (including whitespace, a sign and a trailing comment). The malformed last value
      * remains skipped and does not overwrite the valid LOSSLESS choice. */
-    static const char v4[] = "# NG settings file version 4. A line behind # follows NG's default, also a later one. Keep this line.\\\\n";
-    snprintf(text, sizeof text, "%s#generator=2\\\\ngenerator=2\\\\n  generator = +2  # mine\\\\nweb_qr=0\\\\ngenerator=1x\\\\n", v4);
+    static const char v4[] = "# NG settings file version 4. A line behind # follows NG's default, also a later one. Keep this line.\\n";
+    snprintf(text, sizeof text, "%s#generator=2\\ngenerator=2\\n  generator = +2  # mine\\nweb_qr=0\\ngenerator=1x\\n", v4);
     put_file("settings.txt", text);
     EXPECT(ng_settings_load(path("settings.txt"), &cfg, NG_MODEL_PRO) == 1 && cfg.generator == 2 && cfg.web_qr == 0);
     EXPECT(ng_settings_migrate(path("settings.txt")) == 0);
     EXPECT(file_text("settings.txt", out, sizeof out) > 0 &&
-           !strcmp(out, NG_SETTINGS_MARK_LINE "#generator=2\\\\ngenerator=2\\\\n  generator = +2  # mine\\\\nweb_qr=0\\\\n"
-                        "generator=1x\\\\n"));
+           !strcmp(out, NG_SETTINGS_MARK_LINE "#generator=2\\ngenerator=2\\n  generator = +2  # mine\\nweb_qr=0\\n"
+                        "generator=1x\\n"));
     EXPECT(ng_settings_load(path("settings.txt"), &cfg, NG_MODEL_PRO) == 1 && cfg.generator == 2 && cfg.web_qr == 0);
     EXPECT(ng_settings_file_status(line, sizeof line) > 0 &&
            strstr(line, "settings_file=version 6 since this loader's start, from version 4:") &&
@@ -351,9 +352,9 @@ new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces i
     /* A large old file cannot be rewritten, but its generator=2 is still read as LOSSLESS. */
     {
         static char big[9000];
-        int k = snprintf(big, sizeof big, "%sgenerator=2\\\\n", v4);
+        int k = snprintf(big, sizeof big, "%sgenerator=2\\n", v4);
         while (k < 8300)
-            k += snprintf(big + k, sizeof big - (size_t)k, "# a long comment line of the player's own, to make the file big\\\\n");
+            k += snprintf(big + k, sizeof big - (size_t)k, "# a long comment line of the player's own, to make the file big\\n");
         put_file("settings.txt", big);
         EXPECT(ng_settings_migrate(path("settings.txt")) == -1 && file_text("settings.txt", out, sizeof out) == k);
         EXPECT(ng_settings_file_status(line, sizeof line) > 0 &&
@@ -367,7 +368,7 @@ new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces i
         static char many[12000];
         int k = 0;
         for (int i = 0; i < lines; i++)
-            k += snprintf(many + k, sizeof many - (size_t)k, "# NG settings file version 4\\\\n");
+            k += snprintf(many + k, sizeof many - (size_t)k, "# NG settings file version 4\\n");
         put_file("settings.txt", many);
         const int rc = ng_settings_migrate(path("settings.txt"));
         const long now = file_text("settings.txt", out, sizeof out);
