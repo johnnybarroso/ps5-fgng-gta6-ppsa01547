@@ -271,30 +271,39 @@ p.write_text(src, encoding="utf-8")
 replace_once("loader/preset.c", "return sf.lines + sf.gen;", "return sf.lines;")
 p = Path("loader/preset.c")
 src = p.read_text(encoding="utf-8")
+slash_n = chr(92) + "n"
 status_anchor = '            n += snprintf(out + n, cap - (size_t)n, "%d line%s of generator=2 written as generator=0'
 if src.count(status_anchor) != 1:
     raise SystemExit("loader/preset.c: expected one legacy status message")
 pos = src.index(status_anchor)
 start = src.rfind("        if (n > 0 && (size_t)n < cap)", 0, pos)
-end_anchor = "        break;\n    default:"
-end = src.find(end_anchor, pos)
+end_marker = "        break;\n    default:"
+end = src.find(end_marker, pos)
 if start < 0 or end < 0:
     raise SystemExit("loader/preset.c: could not isolate legacy status message")
 new_status = (
     '        if (n > 0 && (size_t)n < cap)\n'
-    '            n += snprintf(out + n, cap - (size_t)n, "Generator 2 is LOSSLESS in this build; Generator values stay as written\\\\n");\n'
+    '            n += snprintf(out + n, cap - (size_t)n, "Generator 2 is LOSSLESS in this build; Generator values stay as written'
+    + slash_n + '");\n'
 )
 src = src[:start] + new_status + src[end:]
-# The migration failure explanation must not claim that generator=2 is unreadable.
-old = 'a line generator=2 is not read (the preset or the default decides the '
-new = 'Generator 2 is LOSSLESS in this build; generator values remain readable'
-if src.count(old) != 1:
-    raise SystemExit("loader/preset.c: expected one legacy generator refusal explanation")
-src = src.replace(old, new)
-old_tail = '"Generator)\\\\n", sf.from, NG_SETTINGS_VERSION,'
-if src.count(old_tail) != 1:
-    raise SystemExit("loader/preset.c: expected one legacy generator status suffix")
-src = src.replace(old_tail, '"\\\\n", sf.from, NG_SETTINGS_VERSION,')
+# Replace the whole old-file failure message, retaining report/web_qr explanations.
+start_marker = '            n = snprintf(out, cap, "settings_file=version %d, and it could NOT be brought to version %d: %s. Its lines "'
+else_marker = '        else\n            n = snprintf(out, cap, "settings_file=no version line'
+if src.count(start_marker) != 1 or src.count(else_marker) != 1:
+    raise SystemExit("loader/preset.c: cannot locate old-file failure status block")
+a = src.index(start_marker)
+b = src.index(else_marker, a)
+new_failure = (
+    '            n = snprintf(out, cap, "settings_file=version %d, and it could NOT be brought to version %d: %s. Its lines "\n'
+    '                         "stay as written, so %s%sGenerator 2 is LOSSLESS in this build; generator values remain readable'
+    + slash_n + '", sf.from, NG_SETTINGS_VERSION,\n'
+    '                         sf.state == SF_CUT ? "the file is 8 KiB or more" : "it could not be written",\n'
+    '                         sf.from < 3 ? "a line report=0 left by Write Report before version 3 keeps Write Report Off, " : "",\n'
+    '                         sf.from < 4 ? "a line web_qr=0 left by the loader before version 4 keeps Phone Settings Off, and "\n'
+    '                                     : "");\n'
+)
+src = src[:a] + new_failure + src[b:]
 p.write_text(src, encoding="utf-8")
 
 # Update the migration tests: v6 is current, v7 is a later file, and generator=2 is preserved.
