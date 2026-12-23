@@ -227,10 +227,12 @@ replace_once(
     "T->row[T->rows_base + 2 + i]",
     "T->row[T->rows_base + 3 + i]",
 )
+test_path = Path("tests/host/gametab_test.c")
+test_src = test_path.read_text(encoding="utf-8")
 old = "0 of its 30 rows on"
-if src.count(old) != 2:
-    raise SystemExit("tests/host/gametab_test.c: expected two menu-block row-count checks")
-src = src.replace(old, "0 of its 31 rows on")
+if test_src.count(old) != 2:
+    raise SystemExit(f"tests/host/gametab_test.c: expected two menu-block row-count checks, found {test_src.count(old)}")
+test_path.write_text(test_src.replace(old, "0 of its 31 rows on"), encoding="utf-8")
 replace_once(
     "tests/host/gametab_test.c",
     "game_menu=added: 18 rows in its own tab",
