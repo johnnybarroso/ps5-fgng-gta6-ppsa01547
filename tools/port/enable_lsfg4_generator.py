@@ -77,6 +77,40 @@ for version in ("01.002.001", "01.003.001"):
         '',
     )
 
+
+# The generator's Python host test also models Generator as a borrowed two-option
+# Stepper. Keep it numeric (0..2), just like the generated menu row.
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '    "generator": (0x2DB6307E, ["MOTION", "FSR3"]),\\n',
+    "",
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'NUMBER_ROWS = {"sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
+    'NUMBER_ROWS = {"sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2), "generator": (0, 2)}',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"BORROW_ROWS: the eighteen named rows"',
+    '"BORROW_ROWS: the seventeen named rows"',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles"',
+    '"the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles"',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"one list per row, every option key once (66 options)"',
+    '"one list per row, every option key once (64 options)"',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 66',
+    'len(set(r["list"] for r in plain if r["list"])) == 17 and len(set(used)) == len(used) == 64',
+)
+
 # The upstream host test describes the original two-option borrowed Stepper.
 # LOSSLESS is deliberately a numeric 0..2 row, so update the test's model and
 # assertions to verify that it is NOT borrowing that two-option list.
