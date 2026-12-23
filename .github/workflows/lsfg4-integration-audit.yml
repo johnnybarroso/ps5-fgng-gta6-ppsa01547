@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   merge-audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - name: Checkout project control repository
@@ -100,13 +100,6 @@ jobs:
                   raise SystemExit(f"expected exactly one occurrence: {old}")
               s = s.replace(old, new)
           p.write_text(s)
-          p = Path("tests/host/motion_test.cpp")
-          s = p.read_text()
-          old = '0x3727dcc4c77e1299ull, MAP_DEFAULT_SUM10 = 0xd961f5072aab938full'
-          new = '0x2100fd0b766d4b98ull, MAP_DEFAULT_SUM10 = 0x3f5d14c6a405f3f1ull'
-          if s.count(old) != 1:
-              raise SystemExit("expected exactly one stale MOTION snapshot")
-          p.write_text(s.replace(old, new))
           PY
           git diff -- loader/patch.c tests/host/versions_test.c tests/host/motion_test.cpp > integration-fixes.patch
           set -o pipefail
