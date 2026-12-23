@@ -1,0 +1,107 @@
+name: LSFG4 and GTA VI profile integration audit
+
+on:
+  push:
+    branches:
+      - experiment/lsfg4-ppsa01547-01.003.001
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  merge-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout project control repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang python3-pil
+
+      - name: Fetch upstream LSFG4 and GTA VI multi-version branches
+        shell: bash
+        run: |
+          set -euo pipefail
+          git remote add fgng-upstream https://github.com/Swordpdf/ps5-fgng.git
+          git remote add gta-profile https://github.com/jamesst20/ps5-fgng.git
+          git fetch --no-tags fgng-upstream refs/heads/lsfg4:refs/remotes/fgng-upstream/lsfg4
+          git fetch --no-tags gta-profile refs/heads/restructure/version-folders:refs/remotes/gta-profile/restructure-version-folders
+          git merge-base fgng-upstream/lsfg4 gta-profile/restructure-version-folders | tee merge-base.txt
+
+      - name: Reconcile the two source lines without publishing changes
+        id: merge
+        shell: bash
+        run: |
+          set +e
+          git checkout --detach fgng-upstream/lsfg4
+          git merge --no-commit --no-ff gta-profile/restructure-version-folders
+          merge_rc=$?
+          git status --short > merge-status.txt
+          git diff --name-only --diff-filter=U > merge-conflicts.txt
+          if [ -s merge-conflicts.txt ]; then
+            echo "result=conflicts" >> "$GITHUB_OUTPUT"
+            echo "Merge has unresolved conflicts:" >> merge-report.txt
+            cat merge-conflicts.txt >> merge-report.txt
+            while IFS= read -r path; do
+              mkdir -p "conflict-snapshots/$(dirname "$path")"
+              cp "$path" "conflict-snapshots/$path" 2>/dev/null || true
+            done < merge-conflicts.txt
+          elif [ "$merge_rc" -ne 0 ]; then
+            echo "result=merge-error" >> "$GITHUB_OUTPUT"
+            echo "Merge failed for a reason other than reported file conflicts (exit $merge_rc)." > merge-report.txt
+          else
+            echo "result=clean-merge" >> "$GITHUB_OUTPUT"
+            echo "The source branches merged without textual conflicts." > merge-report.txt
+            git diff --cached --binary > source-merge.patch
+          fi
+          exit 0
+
+      - name: Run host tests on a clean merge
+        if: steps.merge.outputs.result == 'clean-merge'
+        shell: bash
+        run: |
+          set -o pipefail
+          make -j2 test 2>&1 | tee host-tests.log
+
+      - name: Record merge and toolchain facts
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Merge audit"
+            cat merge-report.txt 2>/dev/null || true
+            echo
+            echo "## Conflicting paths"
+            cat merge-conflicts.txt 2>/dev/null || true
+            echo
+            echo "## Host toolchain"
+            cc --version | head -1 || true
+            clang --version | head -1 || true
+            python3 --version || true
+            echo
+            echo "## Merge status"
+            cat merge-status.txt 2>/dev/null || true
+          } > audit-summary.md
+
+      - name: Upload merge audit and source patch
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lsfg4-ppsa01547-merge-audit
+          path: |
+            merge-base.txt
+            merge-report.txt
+            merge-conflicts.txt
+            merge-status.txt
+            audit-summary.md
+            host-tests.log
+            source-merge.patch
+            conflict-snapshots/
+          if-no-files-found: warn
+          retention-days: 14
