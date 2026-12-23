@@ -185,7 +185,7 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_test.c",
-    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
+    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 7 && options == 64",
     "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 7 && options == 64",
 )
 replace_once(
