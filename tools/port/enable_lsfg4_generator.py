@@ -185,33 +185,34 @@ replace_once(
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
 # must move to v6 and preserve generator=2 rather than rewriting the player's choice.
-replace_once(
-    "loader/preset.h",
-    """ * whose first-run file had every line active; one of version 2 or before has the setting report of before, a request
- * for one report; one of version 3 or before has web_qr's line as the loader set it back to 0; one of version 4 or
- * before may have generator=2, LSFG, which NG no longer has (ng_settings_migrate) */
-#define NG_SETTINGS_MARK "# NG settings file version "
-/* a version after 5: each rule of ng_settings_migrate names the versions it takes (report before 3, web_qr before 4,
- * generator before 5) */
-#define NG_SETTINGS_VERSION 5
-#define NG_SETTINGS_MARK_LINE NG_SETTINGS_MARK "5. A line behind # follows NG's default, also a later one. Keep this line.\\n" """,
-    """ * whose first-run file had every line active; version 2 or before has the old report setting, and version 3 or
- * before has the old web_qr behavior. Generator=2 is retained as LOSSLESS (LSFG 4.0) in this LSFG4 build. */
-#define NG_SETTINGS_MARK "# NG settings file version "
-/* a version after 6: report before 3 and web_qr before 4 are migrated; Generator values, including 2=LOSSLESS,
- * are retained. */
-#define NG_SETTINGS_VERSION 6
-#define NG_SETTINGS_MARK_LINE NG_SETTINGS_MARK "6. A line behind # follows NG's default, also a later one. Keep this line.\\n" """,
+p = Path("loader/preset.h")
+src = p.read_text(encoding="utf-8")
+header_changes = [
+    ("before may have generator=2, LSFG, which NG no longer has (ng_settings_migrate)",
+     "before may have generator=2, retained as LOSSLESS (LSFG 4.0) in this build"),
+    ("a version after 5:", "a version after 6:"),
+    (" * generator before 5)", " * Generator 2 is retained as LOSSLESS)"),
+    ("#define NG_SETTINGS_VERSION 5", "#define NG_SETTINGS_VERSION 6"),
+    ('#define NG_SETTINGS_MARK_LINE NG_SETTINGS_MARK "5.', '#define NG_SETTINGS_MARK_LINE NG_SETTINGS_MARK "6.'),
+]
+for old, new in header_changes:
+    count = src.count(old)
+    if count != 1:
+        raise SystemExit(f"loader/preset.h: expected one header marker, found {count}: {old!r}")
+    src = src.replace(old, new)
+# The detailed migration contract also needs to stop describing the removed rewrite.
+start = " * - before version 5 (also beta1's):"
+end = " * The file is written again once"
+if src.count(start) != 1 or src.count(end) != 1:
+    raise SystemExit("loader/preset.h: cannot locate detailed migration contract")
+a, b = src.index(start), src.index(end, src.index(start))
+replacement_text = (
+    " * - in this LSFG4 build, generator=2 is in range and selects LOSSLESS (LSFG 4.0). It stays as written when a file\n"
+    " *   from an earlier version is migrated; it is not changed to generator=0.\n"
 )
-replace_once(
-    "loader/preset.h",
-    """ * - before version 5 (also beta1's): each active line generator=2 is written as generator=0, the rest of the line as
- *   it was. Generator 2 was LSFG, which NG no longer has; it ran MOTION wherever its file was missing, so MOTION stays
- *   the player's choice (a preset does not take the row over). In a file of version 5 a 2 is out of range: refused, as
- *   any such value.""",
-    """ * - in this LSFG4 build: generator=2 is in range and selects LOSSLESS (LSFG 4.0). It stays as written when a file
- *   from an earlier version is migrated; it is not changed to generator=0.""",
-)
+src = src[:a] + replacement_text + src[b:]
+p.write_text(src, encoding="utf-8")
+
 replace_once(
     "loader/preset.c",
     """ * report then, set back to 0; Write Report On or Off now): its line in an older file goes behind a # once. Version 4:
