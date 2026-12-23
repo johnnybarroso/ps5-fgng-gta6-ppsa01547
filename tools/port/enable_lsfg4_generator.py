@@ -24,7 +24,12 @@ replace_once(
 replace_once(
     "switches/switches.def",
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
-    """NG_MENU(generator, "Generator", "MOTION. FSR3: AMD. LOSSLESS: LSFG4; make lsfg4.ngp via Lossless Scaling 4.0; copy to /data/ps5-fg-ng/.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "LSFG4 requires lsfg4.ngp from Lossless Scaling 4.0 in /data/ps5-fg-ng/.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+)
+replace_once(
+    "switches/switches.def",
+    """NG_MENU(hud, "HUD Rules", "How MOTION and FSR3 keep the HUD clean when they cannot read the game's UI layer, as with UI Masks Off.", "By the game's UI mark|Always|None", LIVE)""",
+    """NG_MENU(hud, "HUD Rules", "HUD handling when MOTION/FSR3 cannot read the game's UI layer.", "By the game's UI mark|Always|None", LIVE)""",
 )
 replace_once(
     "switches/switches.def",
@@ -146,6 +151,26 @@ replace_once(
     "tests/host/gametab_gen_test.py",
     '    "generator": (0x2DB6307E, ["MOTION", "FSR3"]),',
     '    "generator": (0x12CE3FA6, ["MOTION", "FSR3", "LOSSLESS"]),',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'NUMBER_ROWS = {"sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
+    'NUMBER_ROWS = {"hud": (0, 2), "sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles"',
+    '"the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles"',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 66',
+    'len(set(r["list"] for r in plain if r["list"])) == 17 and len(set(used)) == len(used) == 64',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"one list per row, every option key once (66 options)"',
+    '"one list per row, every option key once (64 options)"',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
