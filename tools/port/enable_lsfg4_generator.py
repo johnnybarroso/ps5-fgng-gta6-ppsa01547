@@ -177,8 +177,7 @@ replace_once(
     '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\n',
     '    { "generator", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "MOTION", "FSR3", "LOSSLESS" } },\n',
 )
-replace_once(
-    "tests/host/gametab_test.c",
+replace_once(    "tests/host/gametab_test.c",
     '    { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game\'s UI mark", "Always", "None" } },\n',
     "",
 )
@@ -196,7 +195,7 @@ replace_once(
 replace_once(
     "tests/host/gametab_test.c",
     "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
-    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 7 && options == 64",
+    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
 )
 replace_once(
     "tests/host/gametab_test.c",
@@ -220,6 +219,38 @@ replace_once(
     "tests/host/gametab_test.c",
     "text_object(0x57d214fa)",
     "text_object(0x5b9b9e2d)",
+)
+
+# Moving Game FPS Counter into Game Start puts three rows in the menu block before Game TAA.
+replace_once(
+    "tests/host/gametab_test.c",
+    "T->row[T->rows_base + 2 + i]",
+    "T->row[T->rows_base + 3 + i]",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "0 of its 30 rows on",
+    "0 of its 31 rows on",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "game_menu=added: 18 rows in its own tab",
+    "game_menu=added: 17 rows in its own tab",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "FGNG Settings shows its first 18 rows",
+    "FGNG Settings shows its first 17 rows",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "game_menu_lists=18 rows show the game's Stepper with FGNG's names:",
+    "game_menu_lists=17 rows show the game's Stepper with FGNG's names:",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "game_menu_lists=12 rows show the game's Stepper with FGNG's names:",
+    "game_menu_lists=11 rows show the game's Stepper with FGNG's names:",
 )
 replace_once(
     "tests/host/gametab_test.c",
