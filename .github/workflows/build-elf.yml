@@ -22,12 +22,13 @@ jobs:
       - name: Install host build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang lld llvm glslang-tools spirv-tools python3-pil python3-mako cmake ninja-build pkg-config curl unzip
+          sudo apt-get install -y build-essential clang lld llvm glslang-tools spirv-tools cmake ninja-build pkg-config curl unzip
+          python -m pip install --disable-pip-version-check Mako Pillow
       - name: Fetch and merge upstream LSFG4 with GTA VI multi-version profiles
         shell: bash
         run: |
           set -euo pipefail
-          git clone --no-tags --single-branch --branch lsfg4 https://github.com/Swordpdf/ps5-fgng.git source
+          git clone --no-tags --branch lsfg4 https://github.com/Swordpdf/ps5-fgng.git source
           cd source
           echo "LSFG4_HEAD=$(git rev-parse HEAD)" | tee ../upstream-refs.txt
           git remote add gta-profile https://github.com/jamesst20/ps5-fgng.git
