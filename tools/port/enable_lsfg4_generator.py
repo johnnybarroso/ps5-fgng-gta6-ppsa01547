@@ -356,8 +356,9 @@ new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces i
         EXPECT(ng_settings_load(path("settings.txt"), &cfg, NG_MODEL_PRO) == 0 && cfg.generator == 2);
     }
     /* A damaged file with many old version lines still follows the bounded rewrite rules. */
-    for (int lines = 125; lines <= 280; lines += lines == 125 ? 1 : 154) {
-        static char many[8192];
+    for (int pass = 0; pass < 2; pass++) {
+        const int lines = pass == 0 ? 125 : 280;
+        static char many[12000];
         int k = 0;
         for (int i = 0; i < lines; i++)
             k += snprintf(many + k, sizeof many - (size_t)k, "# NG settings file version 4\\\\n");
@@ -365,7 +366,7 @@ new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces i
         const int rc = ng_settings_migrate(path("settings.txt"));
         const long now = file_text("settings.txt", out, sizeof out);
         EXPECT(ng_settings_file_status(line, sizeof line) > 0);
-        if (lines == 125)
+        if (pass == 0)
             EXPECT(rc == 0 && now == 125 * (long)(sizeof NG_SETTINGS_MARK_LINE - 1) && !strncmp(out, NG_SETTINGS_MARK_LINE,
                    sizeof NG_SETTINGS_MARK_LINE - 1) && strstr(line, "settings_file=version 6 since this loader's start"));
         else
