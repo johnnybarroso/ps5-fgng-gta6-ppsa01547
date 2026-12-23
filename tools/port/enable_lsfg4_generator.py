@@ -247,37 +247,24 @@ replace_once(
     "sf.version = version, sf.from = version, sf.lines = 0, sf.qr = 0, sf.gen = 0, sf.news[0] = 0;",
     "sf.version = version, sf.from = version, sf.lines = 0, sf.qr = 0, sf.news[0] = 0;",
 )
-replace_once(
-    "loader/preset.c",
-    """        /* Generator before version 5: 2 was LSFG, which NG no longer has. Where its file was missing (every player's
-         * console) 2 ran MOTION, exactly as 0. The line is written as generator=0 (the rest of it as it was), so MOTION
-         * stays the player's own choice: a preset does not take the row over. Generator is a preset's row, so sw is
-         * NULL here: the line is known by its name */
-        unsigned v0 = 0, v1 = 0;
-        const int gen = version < 5 && len == sizeof "generator" - 1 && !memcmp(at_name, "generator", len) &&
-                        value_is(text + i, text + e, 2, &v0, &v1);
-        if (hide)
-            out[o++] = '#';
-        sf.lines += hide;
-        sf.qr += qr;
-        sf.gen += gen;
-        if (gen) {
-            memcpy(out + o, text + i, v0);
-            o += v0;
-            out[o++] = '0';
-            memcpy(out + o, text + i + v1, e - i - v1);
-            o += e - i - v1;
-        } else {
-            memcpy(out + o, text + i, e - i);
-            o += e - i;
-        }""",
-    """        if (hide)
-            out[o++] = '#';
-        sf.lines += hide;
-        sf.qr += qr;
-        memcpy(out + o, text + i, e - i);
-        o += e - i;""",
+p = Path("loader/preset.c")
+src = p.read_text(encoding="utf-8")
+begin = "        /* Generator before version 5:"
+end = "        out[o++] = '\\n';\n        i = e + 1;"
+if src.count(begin) != 1 or src.count(end) != 1:
+    raise SystemExit("loader/preset.c: cannot uniquely locate legacy generator rewrite")
+i, j = src.index(begin), src.index(end, src.index(begin))
+common = (
+    "        if (hide)\n"
+    "            out[o++] = '#';\n"
+    "        sf.lines += hide;\n"
+    "        sf.qr += qr;\n"
+    "        memcpy(out + o, text + i, e - i);\n"
+    "        o += e - i;\n"
 )
+src = src[:i] + common + src[j:]
+p.write_text(src, encoding="utf-8")
+
 replace_once("loader/preset.c", "return sf.lines + sf.gen;", "return sf.lines;")
 replace_once(
     "loader/preset.c",
