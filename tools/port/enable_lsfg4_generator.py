@@ -182,6 +182,12 @@ replace_once(
 )
 
 
+replace_once(
+    "tests/host/gametab_test.c",
+    "# NG settings file version 5. A line behind # follows ",
+    "# NG settings file version 6. A line behind # follows ",
+)
+
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
 # must move to v6 and preserve generator=2 rather than rewriting the player's choice.
