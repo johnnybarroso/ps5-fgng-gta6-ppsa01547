@@ -18,13 +18,13 @@ def replace_once(path, old, new):
 
 replace_once(
     "switches/switches.def",
-    'NG_SWITCH(generator,   USER,  0, 0,   1, 0, "Generator: 0 = MOTION, 1 = FSR3")',
+    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "Frame generation method: MOTION (original), FSR3 (AMD optical flow), or LOSSLESS (Lossless Scaling Frame Generation 4.0). LOSSLESS requires your own lsfg4.ngp pack in /data/ps5-fg-ng/. If missing or unusable, FGNG falls back to MOTION.")',
     'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "Generator: 0=MOTION, 1=FSR3, 2=LOSSLESS")',
 )
 replace_once(
     "switches/switches.def",
-    """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
-    """NG_MENU(generator, "Generator", "0 MOTION; 1 FSR3; 2 LOSSLESS (LSFG 4.0).", "", LIVE)""",
+    """NG_MENU(generator, "Generator", "MOTION: original FGNG method. FSR3: AMD optical-flow frame generation. LOSSLESS: LSFG 4.0; requires your own lsfg4.ngp in /data/ps5-fg-ng/. Missing or unusable pack falls back to MOTION.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "MOTION: original FGNG method. FSR3: AMD optical-flow frame generation. LOSSLESS: LSFG 4.0; requires your own lsfg4.ngp in /data/ps5-fg-ng/. Missing or unusable pack falls back to MOTION.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
 replace_once(
     "core/show.c",
@@ -67,15 +67,28 @@ replace_once(
     "   generator, and Generator = FSR3 selects FSR3. The setting is live, so you can switch among all three while the\n"
     "   game runs. If the LOSSLESS pack is missing or cannot run, FGNG falls back to MOTION.\n",
 )
-# The upstream GTA VI profiles borrow a two-option game list for Generator. LOSSLESS
-# adds a third value, so that borrowed list is no longer valid. Keep Generator as
-# a numeric 0..2 row and show its three meanings in the row description instead.
+# Give Generator a three-option named Stepper in the game menu. Reuse the
+# already-probed, unused three-option lists by swapping the existing HUD and HDR
+# assignments; no list or text key is duplicated.
 for version in ("01.002.001", "01.003.001"):
-    replace_once(
-        Path("games/gta6") / version / "gametab.py",
-        '    "generator": 0x2DB6307E, ',
-        '',
-    )
+    p = Path("games/gta6") / version / "gametab.py"
+    src = p.read_text(encoding="utf-8")
+    old = '"generator": 0x2DB6307E, "mode":'
+    new = '"generator": 0x12CE3FA6, "mode":'
+    if src.count(old) != 1:
+        raise SystemExit(f"{p}: cannot locate Generator borrowed-list mapping")
+    src = src.replace(old, new)
+    old = '"hud": 0x12CE3FA6'
+    new = '"hud": 0x84CBF115'
+    if src.count(old) != 1:
+        raise SystemExit(f"{p}: cannot locate HUD borrowed-list mapping")
+    src = src.replace(old, new)
+    old = '"hdr": 0x84CBF115'
+    new = '"hdr": 0x12CE3FA6'
+    if src.count(old) != 1:
+        raise SystemExit(f"{p}: cannot locate HDR borrowed-list mapping")
+    src = src.replace(old, new)
+    p.write_text(src, encoding="utf-8")
 
 
 # The generator's Python host test also models Generator as a borrowed two-option
