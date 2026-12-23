@@ -188,6 +188,30 @@ replace_once(
     "# NG settings file version 6. A line behind # follows ",
 )
 
+# Pack host tests used generator=0 for the old automatic pack path. With the explicit
+# selector, pack execution is LOSSLESS=2; keep the two baseline no-file MOTION cases at 0.
+p = Path("tests/host/pack_test.h")
+src = p.read_text(encoding="utf-8")
+start = src.index("    /* c. the pack, 30 to 60:")
+end = src.index("\n}", start)
+section = src[start:end]
+count = section.count(".generator = 0")
+if count != 17:
+    raise SystemExit(f"tests/host/pack_test.h: expected 17 pack-mode fixtures, found {count}")
+section = section.replace(".generator = 0", ".generator = 2")
+src = src[:start] + section + src[end:]
+old = "            t->s->cfg.generator = !t->s->cfg.generator, t->s->cfg_set = 1;"
+new = "            t->s->cfg.generator = t->s->cfg.generator == 1 ? 2 : 1, t->s->cfg_set = 1;"
+if src.count(old) != 1:
+    raise SystemExit("tests/host/pack_test.h: generator switch transition not unique")
+src = src.replace(old, new)
+old = "        const int setting = t->s->cfg.generator != 0;"
+new = "        const int setting = t->s->cfg.generator == 1;"
+if src.count(old) != 1:
+    raise SystemExit("tests/host/pack_test.h: setting classification not unique")
+src = src.replace(old, new)
+p.write_text(src, encoding="utf-8")
+
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
 # must move to v6 and preserve generator=2 rather than rewriting the player's choice.
