@@ -40,6 +40,14 @@ replace_once(
     " *            The setting is live, so the game's Generator row can switch among all three while the game runs.\n",
 )
 replace_once(
+    "tests/host/switch_test.c",
+    '    EXPECT(set(&cfg, "queue", "0") == -3);\n',
+    '    EXPECT(set(&cfg, "queue", "0") == -3);\n'
+    '    EXPECT(set(&cfg, "generator", "2") == 0 && cfg.generator == 2);\n'
+    '    EXPECT(set(&cfg, "generator", "3") == -3 && cfg.generator == 2);\n'
+    '    EXPECT(set(&cfg, "generator", "0") == 0 && cfg.generator == 0);\n',
+)
+replace_once(
     "core/pack.c",
     " * The file is the switch: there as the game starts, the pack makes the added frames wherever the setting Generator\n"
     " * is MOTION, in MOTION's place; with Generator = FSR3 it rests and FSR3 runs, so the game's own Generator row goes\n"
