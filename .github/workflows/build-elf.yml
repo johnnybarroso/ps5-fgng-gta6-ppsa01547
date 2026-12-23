@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
@@ -56,10 +56,6 @@ jobs:
                    'snprintf(pattern, sizeof pattern, "%.580s/%%s.xml", sys);'),
                   ('snprintf(other, sizeof other, "%s/PPSA01547.xml", sys);',
                    'snprintf(other, sizeof other, "%.580s/PPSA01547.xml", sys);')
-              ],
-              "tests/host/motion_test.cpp": [
-                  ('0x3727dcc4c77e1299ull, MAP_DEFAULT_SUM10 = 0xd961f5072aab938full',
-                   '0x2100fd0b766d4b98ull, MAP_DEFAULT_SUM10 = 0x3f5d14c6a405f3f1ull')
               ],
           }
           for name, pairs in replacements.items():
