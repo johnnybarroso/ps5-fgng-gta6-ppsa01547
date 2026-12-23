@@ -28,8 +28,10 @@ replace_once(
 )
 replace_once(
     "switches/switches.def",
-    'NG_MENU(game_fps, "Game FPS Counter", "The game\\'s own FPS, CPU and GPU counter.", "", START)\nNG_MENU(skip_intro, "Skip Intro", "Skips the logo movie when the game starts.", "", START)',
-    'NG_MENU(skip_intro, "Skip Intro", "Skips the logo movie when the game starts.", "", START)\nNG_MENU(game_fps, "Game FPS Counter", "The game\\'s own FPS, CPU and GPU counter.", "", START)',
+    """NG_MENU(game_fps, "Game FPS Counter", "The game's own FPS, CPU and GPU counter.", "", START)
+NG_MENU(skip_intro, "Skip Intro", "Skips the logo movie when the game starts.", "", START)""",
+    """NG_MENU(skip_intro, "Skip Intro", "Skips the logo movie when the game starts.", "", START)
+NG_MENU(game_fps, "Game FPS Counter", "The game's own FPS, CPU and GPU counter.", "", START)""",
 )
 
 replace_once(
