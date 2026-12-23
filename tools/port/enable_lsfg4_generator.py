@@ -5,6 +5,8 @@ Run after the LSFG4 + GTA VI multi-version source merge. The web settings page a
 the in-game menu are both generated from switches/switches.def.
 """
 from pathlib import Path
+import subprocess
+import sys
 
 def replace_once(path, old, new):
     p = Path(path)
@@ -65,4 +67,13 @@ replace_once(
     "   generator, and Generator = FSR3 selects FSR3. The setting is live, so you can switch among all three while the\n"
     "   game runs. If the LOSSLESS pack is missing or cannot run, FGNG falls back to MOTION.\n",
 )
+# switches.def is the source of truth for both generated in-game settings tables.
+# Regenerate each supported GTA VI profile before host tests and payload compilation.
+for version in ("01.002.001", "01.003.001"):
+    game_dir = Path("games/gta6") / version
+    subprocess.run(
+        [sys.executable, "tools/gen_gametab.py", "switches/switches.def", str(game_dir), str(game_dir / "gametab_gen.c")],
+        check=True,
+    )
+
 print("LSFG4 Generator selector: MOTION=0, FSR3=1, LOSSLESS=2")
