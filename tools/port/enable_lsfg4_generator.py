@@ -18,12 +18,12 @@ def replace_once(path, old, new):
 
 replace_once(
     "switches/switches.def",
-    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "Frame generation method: MOTION (original), FSR3 (AMD optical flow), or LOSSLESS (Lossless Scaling Frame Generation 4.0). LOSSLESS requires your own lsfg4.ngp pack in /data/ps5-fg-ng/. If missing or unusable, FGNG falls back to MOTION.")',
+    'NG_SWITCH(generator,   USER,  0, 0,   1, 0, "Generator: 0 = MOTION, 1 = FSR3")',
     'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "Generator: 0=MOTION, 1=FSR3, 2=LOSSLESS")',
 )
 replace_once(
     "switches/switches.def",
-    """NG_MENU(generator, "Generator", "MOTION: original FGNG method. FSR3: AMD optical-flow frame generation. LOSSLESS: LSFG 4.0; requires your own lsfg4.ngp in /data/ps5-fg-ng/. Missing or unusable pack falls back to MOTION.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
     """NG_MENU(generator, "Generator", "MOTION: original FGNG method. FSR3: AMD optical-flow frame generation. LOSSLESS: LSFG 4.0; requires your own lsfg4.ngp in /data/ps5-fg-ng/. Missing or unusable pack falls back to MOTION.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
 replace_once(
@@ -89,110 +89,6 @@ for version in ("01.002.001", "01.003.001"):
         raise SystemExit(f"{p}: cannot locate HDR borrowed-list mapping")
     src = src.replace(old, new)
     p.write_text(src, encoding="utf-8")
-
-
-# The generator's Python host test also models Generator as a borrowed two-option
-# Stepper. Keep it numeric (0..2), just like the generated menu row.
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '    "generator": (0x2DB6307E, ["MOTION", "FSR3"]),',
-    "",
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    'NUMBER_ROWS = {"sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
-    'NUMBER_ROWS = {"sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2), "generator": (0, 2)}',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '"BORROW_ROWS: the eighteen named rows"',
-    '"BORROW_ROWS: the seventeen named rows"',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '"the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles"',
-    '"the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles"',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '"one list per row, every option key once (66 options)"',
-    '"one list per row, every option key once (64 options)"',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    "consts[\"list_texts\"] == 66",
-    "consts[\"list_texts\"] == 64",
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    "len(m[\"table\"]) - 66",
-    "len(m[\"table\"]) - 64",
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '"build: the 66 option texts counted"',
-    '"build: the 64 option texts counted"',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '"build without lists: no option text, the rest as with them"',
-    '"build without lists: no option text, the rest as with them"',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 66',
-    'len(set(r["list"] for r in plain if r["list"])) == 17 and len(set(used)) == len(used) == 64',
-)
-
-# The upstream host test describes the original two-option borrowed Stepper.
-# LOSSLESS is deliberately a numeric 0..2 row, so update the test's model and
-# assertions to verify that it is NOT borrowing that two-option list.
-replace_once(
-    "tests/host/gametab_test.c",
-    '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\n',
-    "",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
-    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    '''        EXPECT(row("render")->values && row("render")->values[0] == 0 && row("generator")->values &&
-               row("generator")->values[0] == 0);''',
-    '''        EXPECT(row("render")->values && row("render")->values[0] == 0);
-        EXPECT(!row("generator")->list && !row("generator")->values &&
-               row("generator")->min == 0 && row("generator")->max == 2);''',
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    '''        const uint64_t t0 = text_object(0xca4db2f6), g0 = text_object(0x57d214fa); /* option 0 of each list */''',
-    '''        const uint64_t t0 = text_object(0xca4db2f6); /* option 0 of Render Size */''',
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    '''        EXPECT(g0 && !strcmp((const char *)mem + (q(g0 + 8) - GAME_BASE), "MOTION"));''',
-    '''        EXPECT(!text_object(0x57d214fa) && !text_object(0x85ed33f1));''',
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    '''    EXPECT(strstr(status, "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, "
-                          "generator 0x2db6307e, ") && strstr(status, ", render 0x3726cccf, fps_counter 0x946b57e2, shadows 0xb3d8d3f0, ") && strstr(status, ", vi_dismember 0x6d126853\\n") &&
-           !strstr(status, "more in NG's menu block, not on"));''',
-    '''    EXPECT(strstr(status, "game_menu_lists=17 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ") &&
-           strstr(status, ", render 0x3726cccf, fps_counter 0x946b57e2, shadows 0xb3d8d3f0, ") &&
-           strstr(status, ", vi_dismember 0x6d126853\\n") && !strstr(status, "more in NG's menu block, not on"));''',
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    '''    EXPECT(strstr(status, "game_menu_lists=12 rows show the game's Stepper with FGNG's names: ") &&
-           strstr(status, "render 0x3726cccf, fps_counter 0x946b57e2; 6 more in NG's menu block, not on (game_menu_block= says why)\\n") &&
-           !strstr(status, "shadows 0x"));''',
-    '''    EXPECT(strstr(status, "game_menu_lists=11 rows show the game's Stepper with FGNG's names: ") &&
-           strstr(status, "render 0x3726cccf, fps_counter 0x946b57e2; 6 more in NG's menu block, not on (game_menu_block= says why)\\n") &&
-           !strstr(status, "shadows 0x"));''',
-)
 
 
 replace_once(
