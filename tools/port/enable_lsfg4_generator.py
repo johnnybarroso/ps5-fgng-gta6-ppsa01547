@@ -124,6 +124,59 @@ if src.count(old) != 1:
 src = src.replace(old, new)
 p.write_text(src, encoding="utf-8")
 
+
+# The three-option Generator takes the verified HUD list; HUD itself stays a
+# numeric row. Keep the host models aligned with that one-for-one reassignment.
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '    "generator": (0x2DB6307E, ["MOTION", "FSR3"]),',
+    '    "generator": (0x12CE3FA6, ["MOTION", "FSR3", "LOSSLESS"]),',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '    "hud": (0x12CE3FA6, ["By the game\'s UI mark", "Always", "None"]),',
+    "",
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"BORROW_ROWS: the eighteen named rows"',
+    '"BORROW_ROWS: the seventeen named rows"',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'consts["list_texts"] == 66',
+    'consts["list_texts"] == 64',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'len(m["table"]) - 66',
+    'len(m["table"]) - 64',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"build: the 66 option texts counted"',
+    '"build: the 64 option texts counted"',
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\\n',
+    '    { "generator", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "MOTION", "FSR3", "LOSSLESS" } },\\n',
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    '    { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game\'s UI mark", "Always", "None" } },\\n',
+    "",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
+    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    '"generator 0x2db6307e, "',
+    '"generator 0x12ce3fa6, "',
+)
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
 # must move to v6 and preserve generator=2 rather than rewriting the player's choice.
