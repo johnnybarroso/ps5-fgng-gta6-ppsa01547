@@ -68,6 +68,20 @@ jobs:
         if: steps.merge.outputs.result == 'clean-merge'
         shell: bash
         run: |
+          set -euo pipefail
+          # Keep the merged source warning-clean with -Werror: the multi-title
+          # profile expands the PS Patch System path list, so bound the log label.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("loader/patch.c")
+          s = p.read_text()
+          old = 'snprintf(shown, sizeof shown, "xml_prospero/%s", slash ? slash + 1 : psp[k]);'
+          new = 'snprintf(shown, sizeof shown, "xml_prospero/%.66s", slash ? slash + 1 : psp[k]);'
+          if s.count(old) != 1:
+              raise SystemExit("expected PS Patch System display-path call exactly once")
+          p.write_text(s.replace(old, new))
+          PY
+          git diff -- loader/patch.c > integration-fixes.patch
           set -o pipefail
           make -j2 test 2>&1 | tee host-tests.log
 
@@ -104,6 +118,7 @@ jobs:
             audit-summary.md
             host-tests.log
             source-merge.patch
+            integration-fixes.patch
             conflict-snapshots/
           if-no-files-found: warn
           retention-days: 14
