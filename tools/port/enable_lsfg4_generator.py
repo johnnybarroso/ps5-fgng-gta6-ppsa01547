@@ -67,9 +67,8 @@ replace_once(
     "   generator, and Generator = FSR3 selects FSR3. The setting is live, so you can switch among all three while the\n"
     "   game runs. If the LOSSLESS pack is missing or cannot run, FGNG falls back to MOTION.\n",
 )
-# Give Generator a three-option named Stepper in the game menu. Reuse the
-# already-probed, unused three-option lists by swapping the existing HUD and HDR
-# assignments; no list or text key is duplicated.
+# Give Generator the probed three-option list previously used by HUD. HUD
+# remains a named numeric row; all other in-game Stepper mappings stay unchanged.
 for version in ("01.002.001", "01.003.001"):
     p = Path("games/gta6") / version / "gametab.py"
     src = p.read_text(encoding="utf-8")
@@ -79,17 +78,10 @@ for version in ("01.002.001", "01.003.001"):
         raise SystemExit(f"{p}: cannot locate Generator borrowed-list mapping")
     src = src.replace(old, new)
     old = '"hud": 0x12CE3FA6'
-    new = '"hud": 0x84CBF115'
     if src.count(old) != 1:
         raise SystemExit(f"{p}: cannot locate HUD borrowed-list mapping")
-    src = src.replace(old, new)
-    old = '"hdr": 0x84CBF115'
-    new = '"hdr": 0x12CE3FA6'
-    if src.count(old) != 1:
-        raise SystemExit(f"{p}: cannot locate HDR borrowed-list mapping")
-    src = src.replace(old, new)
+    src = src.replace(old + ", ", "")
     p.write_text(src, encoding="utf-8")
-
 
 replace_once(
     "tests/host/gametab_test.c",
