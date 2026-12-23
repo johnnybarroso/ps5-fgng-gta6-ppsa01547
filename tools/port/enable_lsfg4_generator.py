@@ -225,11 +225,13 @@ if src.count(begin) != 1 or src.count(end) != 1:
 a, b = src.index(begin), src.index(end, src.index(begin))
 src = src[:a] + src[b:]
 p.write_text(src, encoding="utf-8")
-replace_once(
-    "loader/preset.c",
-    "    int gen;        /* SF_MOVED: the lines generator=2 written as generator=0 (not among lines) */\\n",
-    "",
-)
+p = Path("loader/preset.c")
+src = p.read_text(encoding="utf-8")
+gen_field = "    int gen;        /* SF_MOVED: the lines generator=2 written as generator=0 (not among " + chr(96) + "lines" + chr(96) + ") */"
+if src.count(gen_field) != 1:
+    raise SystemExit("loader/preset.c: expected one obsolete gen status field")
+src = src.replace(gen_field + chr(10), "")
+p.write_text(src, encoding="utf-8")
 replace_once(
     "loader/preset.c",
     "sf.version = version, sf.from = version, sf.lines = 0, sf.qr = 0, sf.gen = 0, sf.news[0] = 0;",
@@ -365,7 +367,7 @@ p.write_text(src, encoding="utf-8")
 tick = chr(96)
 replace_once(
     "docs/SWITCHES.md",
-    "In a file of version 4 or before, " + tick + "generator=2" + tick + " was LSFG, which NG no longer has: the loader writes the line as\n" +
+    "In a file of\nversion 4 or before, " + tick + "generator=2" + tick + " was LSFG, which NG no longer has: the loader writes the line as\n" +
     tick + "generator=0" + tick + " once, so Generator is MOTION (status.txt " + tick + "settings_file=" + tick + ").",
     "In this LSFG4 build, generator=2 selects LOSSLESS (LSFG 4.0). Files from earlier versions retain that value\n" +
     "when their version line is migrated; the loader does not silently change the player's Generator choice (settings_file).",
