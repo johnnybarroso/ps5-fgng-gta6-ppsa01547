@@ -19,12 +19,12 @@ def replace_once(path, old, new):
 replace_once(
     "switches/switches.def",
     'NG_SWITCH(generator,   USER,  0, 0,   1, 0, "Generator: 0 = MOTION, 1 = FSR3")',
-    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "Generator: 0=MOTION, 1=FSR3, 2=LOSSLESS")',
+    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "MOTION is the original FGNG method; FSR3 uses AMD optical flow; LOSSLESS uses Lossless Scaling Frame Generation 4.0. Generate lsfg4.ngp from your own Lossless Scaling 4.0 installation and copy it to /data/ps5-fg-ng/. If missing or unusable, LOSSLESS falls back to MOTION.")',
 )
 replace_once(
     "switches/switches.def",
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
-    """NG_MENU(generator, "Generator", "MOTION: original FGNG method. FSR3: AMD optical-flow frame generation. LOSSLESS: LSFG 4.0; requires your own lsfg4.ngp in /data/ps5-fg-ng/. Missing or unusable pack falls back to MOTION.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "MOTION: original. FSR3: AMD. LOSSLESS: LSFG4; make lsfg4.ngp from your Lossless Scaling 4.0; copy to /data/ps5-fg-ng/. Missing: MOTION.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
 replace_once(
     "core/show.c",
