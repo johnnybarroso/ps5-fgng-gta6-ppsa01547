@@ -32,6 +32,15 @@ The uploaded `ps5-fgng-main.zip` contains an FGNG source snapshot (archive commi
 4. Build and run host-side tests and static validation. Do not publish an ELF as compatible until the target profile, hooks, and runtime checks pass on the exact title/version.
 5. Validate on the user's base PS5 / firmware 13.40. Record backend state, generated-frame counters, presentation/pacing, stability, and the exact Lossless.dll version used to create the private pack.
 
+
+## Reproducible checks completed during this porting pass
+
+- The target wrapper was parsed with `tools/port/extract_eboot_elf.py` from the supplied source package. It found exactly one valid x86-64 PS5 ELF at wrapper offset `0x1A0`; extracted size is `194873081` bytes and SHA-256 is `4b4a12b7cc5e6678d88c4705626dec9351d8d889faf7d177af5005986bb13a46`.
+- `tools/port/check_project.py`: passed. `tools/port/extract_eboot_elf.py` and `tools/port/validate_profile.py`: Python syntax compilation passed.
+- `docs/builder/ngbuilder.js` and `docs/builder/lsfg4-data.js`: Node.js syntax checks passed. These are builder syntax checks only; they do not validate a private pack or the console runtime.
+- `tools/port/validate_profile.py` correctly refused the target profile because its status is still `research_required`. This is the intended fail-closed release gate, not a test failure.
+- No PS5 payload SDK / PSBC toolchain is available in the current build environment. No target ELF has been compiled in this pass.
+
 ## Current status
 
 Research and branch setup only. No target-specific hook or patch has been marked verified, no production ELF has been built, and no successful LSFG4 frame-presentation test is claimed.
