@@ -6,6 +6,7 @@ on:
       - experiment/lsfg4-generator-selector
     paths:
       - ".github/workflows/build-elf.yml"
+      - "tools/port/enable_lsfg4_generator.py"
   workflow_dispatch:
 permissions:
   contents: read
