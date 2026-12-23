@@ -76,7 +76,7 @@ for version in ("01.002.001", "01.003.001"):
     # game's tight free-data region: the LOSSLESS option text needs 8 bytes.
     if src.count("BASE_ROWS = 18") != 1:
         raise SystemExit(f"{p}: expected the known 18-row base layout")
-    src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 0")
+    src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 1")
     old = '"generator": 0x2DB6307E, "mode":'
     new = '"generator": 0x12CE3FA6, "mode":'
     if src.count(old) != 1:
