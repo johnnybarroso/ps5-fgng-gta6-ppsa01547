@@ -185,8 +185,8 @@ replace_once(
 
 replace_once(
     "tests/host/gametab_gen_test.py",
-    'nb == game["BASE_ROWS"] == 17 and len(rows) > nb',
     'nb == game["BASE_ROWS"] == 18 and len(rows) > nb',
+    'nb == game["BASE_ROWS"] == 17 and len(rows) > nb',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
@@ -200,8 +200,8 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_test.c",
-    "T->rows_base == 17 && T->rows > T->rows_base",
     "T->rows_base == 18 && T->rows > T->rows_base",
+    "T->rows_base == 17 && T->rows > T->rows_base",
 )
 replace_once(
     "tests/host/gametab_test.c",
