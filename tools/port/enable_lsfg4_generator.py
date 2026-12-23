@@ -72,6 +72,11 @@ replace_once(
 for version in ("01.002.001", "01.003.001"):
     p = Path("games/gta6") / version / "gametab.py"
     src = p.read_text(encoding="utf-8")
+    # Put the Frame Generation section in the reserved menu block, not the
+    # game's tight free-data region: the LOSSLESS option text needs 8 bytes.
+    if src.count("BASE_ROWS = 18") != 1:
+        raise SystemExit(f"{p}: expected the known 18-row base layout")
+    src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 0")
     old = '"generator": 0x2DB6307E, "mode":'
     new = '"generator": 0x12CE3FA6, "mode":'
     if src.count(old) != 1:
