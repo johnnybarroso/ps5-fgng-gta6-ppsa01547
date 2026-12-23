@@ -107,6 +107,26 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
+    "consts[\"list_texts\"] == 66",
+    "consts[\"list_texts\"] == 64",
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    "len(m[\"table\"]) - 66",
+    "len(m[\"table\"]) - 64",
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"build: the 66 option texts counted"',
+    '"build: the 64 option texts counted"',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"build without lists: no option text, the rest as with them"',
+    '"build without lists: no option text, the rest as with them"',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
     'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 66',
     'len(set(r["list"] for r in plain if r["list"])) == 17 and len(set(used)) == len(used) == 64',
 )
