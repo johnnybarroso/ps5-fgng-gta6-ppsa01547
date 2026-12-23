@@ -364,20 +364,21 @@ new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces i
     }
     /* A damaged file with many old version lines still follows the bounded rewrite rules. */
     for (int pass = 0; pass < 2; pass++) {
-        const int lines = pass == 0 ? 85 : 86;
-        static char many[12000];
+        const int lines = pass == 0 ? 125 : 126;
+        static char many[8192];
+        static char migrated[8192 + 8192 / 2 + 512];
         int k = 0;
         for (int i = 0; i < lines; i++)
             k += snprintf(many + k, sizeof many - (size_t)k, "# NG settings file version 4\\n");
         put_file("settings.txt", many);
         const int rc = ng_settings_migrate(path("settings.txt"));
-        const long now = file_text("settings.txt", out, sizeof out);
+        const long now = file_text("settings.txt", migrated, sizeof migrated);
         EXPECT(ng_settings_file_status(line, sizeof line) > 0);
         if (pass == 0)
-            EXPECT(rc == 0 && now == 85 * (long)(sizeof NG_SETTINGS_MARK_LINE - 1) && !strncmp(out, NG_SETTINGS_MARK_LINE,
+            EXPECT(rc == 0 && now == 125 * (long)(sizeof NG_SETTINGS_MARK_LINE - 1) && !strncmp(migrated, NG_SETTINGS_MARK_LINE,
                    sizeof NG_SETTINGS_MARK_LINE - 1) && strstr(line, "settings_file=version 6 since this loader's start"));
         else
-            EXPECT(rc == -1 && now == k && !strcmp(out, many) &&
+            EXPECT(rc == -1 && now == k && !strcmp(migrated, many) &&
                    strstr(line, "settings_file=version 4, and it could NOT be brought to version 6"));
     }
 """
