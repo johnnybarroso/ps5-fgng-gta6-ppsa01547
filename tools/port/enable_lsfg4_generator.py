@@ -195,11 +195,6 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_test.c",
-    "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
-    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
-)
-replace_once(
-    "tests/host/gametab_test.c",
     '"generator 0x2db6307e, "',
     '"generator 0x12ce3fa6, "',
 )
