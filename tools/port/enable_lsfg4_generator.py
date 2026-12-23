@@ -227,11 +227,10 @@ replace_once(
     "T->row[T->rows_base + 2 + i]",
     "T->row[T->rows_base + 3 + i]",
 )
-replace_once(
-    "tests/host/gametab_test.c",
-    "0 of its 30 rows on",
-    "0 of its 31 rows on",
-)
+old = "0 of its 30 rows on"
+if src.count(old) != 2:
+    raise SystemExit("tests/host/gametab_test.c: expected two menu-block row-count checks")
+src = src.replace(old, "0 of its 31 rows on")
 replace_once(
     "tests/host/gametab_test.c",
     "game_menu=added: 18 rows in its own tab",
@@ -251,11 +250,6 @@ replace_once(
     "tests/host/gametab_test.c",
     "game_menu_lists=12 rows show the game's Stepper with FGNG's names:",
     "game_menu_lists=11 rows show the game's Stepper with FGNG's names:",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
-    "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
 )
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
