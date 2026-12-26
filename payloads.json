@@ -1,0 +1,19 @@
+{
+  "name": "FGNG Community Payloads",
+  "payloads": [
+    {
+      "id": "fgng-gta6-multiversion-lsfg4",
+      "name": "FGNG GTA VI Multi-Version + LSFG4",
+      "filename": "FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf",
+      "url": "https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases/download/v1.0.0-lsfg4/FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf",
+      "source": "https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases",
+      "details_url": "https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547#readme",
+      "description": "Unofficial community integration of FGNG for GTA VI, combining multi-version profiles with MOTION, FSR3 and LOSSLESS (LSFG4) frame-generation modes. LOSSLESS requires a user-generated lsfg4.ngp pack at /data/ps5-fg-ng/lsfg4.ngp before the game starts.",
+      "version": "v1.0.0-lsfg4",
+      "last_update": "2026-12-23",
+      "category": "Games",
+      "checksum": "317e7404c04c028a64cbbafd2622be723bc7840c0940fca128adf61184682b97",
+      "author": "Johnny Eugênio (@johnnybarroso), community integration. Original FGNG and upstream contributions are credited in the repository README."
+    }
+  ]
+}
