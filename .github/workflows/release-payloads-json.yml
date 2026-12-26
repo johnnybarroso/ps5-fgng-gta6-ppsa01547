@@ -1,0 +1,148 @@
+name: Attach payloads.json to Release
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (leave empty for latest)
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-payloads-json-${{ github.event.release.tag_name || inputs.tag || 'latest' }}
+  cancel-in-progress: false
+
+jobs:
+  attach-payloads-json:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve release tag
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${EVENT_TAG:-$INPUT_TAG}"
+          if [ -z "$tag" ]; then
+            tag="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName')"
+          fi
+          if [ -z "$tag" ]; then
+            echo "No release tag was resolved." >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Generate payloads.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import urllib.request
+          from datetime import datetime, timezone
+
+          with open("release.json", encoding="utf-8") as f:
+              release = json.load(f)
+
+          assets = release.get("assets", [])
+          elf_assets = [
+              asset for asset in assets
+              if asset.get("name", "").lower().endswith(".elf")
+          ]
+          if not elf_assets:
+              raise SystemExit(
+                  f"No .elf asset found on release {release.get('tag_name')}; "
+                  "refusing to publish an empty catalog."
+              )
+
+          published_at = release.get("published_at") or release.get("created_at") or ""
+          try:
+              last_update = datetime.fromisoformat(
+                  published_at.replace("Z", "+00:00")
+              ).astimezone(timezone.utc).date().isoformat()
+          except ValueError:
+              last_update = ""
+
+          payloads = []
+          for asset in elf_assets:
+              download_url = asset.get("browser_download_url")
+              if not download_url:
+                  raise SystemExit(
+                      f"Missing browser_download_url for {asset.get('name')}"
+                  )
+
+              request = urllib.request.Request(
+                  download_url,
+                  headers={"User-Agent": "FGNG-release-catalog/1.0"},
+              )
+              digest = hashlib.sha256()
+              with urllib.request.urlopen(request, timeout=120) as response:
+                  while True:
+                      chunk = response.read(1024 * 1024)
+                      if not chunk:
+                          break
+                      digest.update(chunk)
+
+              filename = asset["name"]
+              payloads.append({
+                  "id": "fgng-gta6-multiversion-lsfg4",
+                  "name": "FGNG GTA VI Multi-Version + LSFG4",
+                  "filename": filename,
+                  "url": download_url,
+                  "version": release.get("tag_name", ""),
+                  "last_update": last_update,
+                  "description": (
+                      "Community FGNG integration for GTA VI with multi-version "
+                      "profiles and the MOTION, FSR3 and LOSSLESS (LSFG4) generators. "
+                      "LOSSLESS requires a user-generated lsfg4.ngp pack at "
+                      "/data/ps5-fg-ng/lsfg4.ngp."
+                  ),
+                  "category": "Gaming",
+                  "checksum": digest.hexdigest(),
+                  "author": "Johnny Eugênio (@johnnybarroso), community integration; "
+                            "upstream credits are documented in the repository.",
+                  "source": "https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547",
+                  "details_url": (
+                      "https://github.com/johnnybarroso/"
+                      "ps5-fgng-gta6-ppsa01547#readme"
+                  ),
+              })
+
+          catalog = {
+              "name": "FGNG GTA VI Community Payloads",
+              "payloads": payloads,
+          }
+          with open("payloads.json", "w", encoding="utf-8") as f:
+              json.dump(catalog, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+
+          # Validate the exact artifact before uploading it.
+          with open("payloads.json", encoding="utf-8") as f:
+              parsed = json.load(f)
+          assert parsed["payloads"] and all(
+              item.get("checksum") and item.get("url")
+              for item in parsed["payloads"]
+          )
+          print(f"Generated catalog with {len(payloads)} ELF payload(s).")
+          PY
+
+      - name: Upload payloads.json to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: gh release upload "$TAG" payloads.json --repo "$GITHUB_REPOSITORY" --clobber
