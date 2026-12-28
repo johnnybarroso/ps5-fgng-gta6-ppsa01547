@@ -62,7 +62,7 @@ jobs:
           import os
           import re
           import urllib.request
-from urllib.parse import urlparse
+          from urllib.parse import urlparse
           from datetime import datetime, timezone
 
           with open("release.json", encoding="utf-8") as f:
