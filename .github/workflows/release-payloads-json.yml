@@ -59,6 +59,7 @@ jobs:
           python3 - <<'PY'
           import hashlib
           import json
+          import os
           import re
           import urllib.request
           from datetime import datetime, timezone
@@ -80,7 +81,7 @@ jobs:
           existing_catalog = any(
               asset.get("name") == "payloads.json" for asset in assets
           )
-          if existing_catalog and "${ALLOW_REPLACE}".lower() != "true":
+          if existing_catalog and os.environ.get("ALLOW_REPLACE", "false").lower() != "true":
               raise SystemExit(
                   "payloads.json already exists on this release. "
                   "Refusing to overwrite it; use workflow_dispatch with "
@@ -151,7 +152,7 @@ jobs:
           }
           with open("payloads.json", "w", encoding="utf-8") as f:
               json.dump(catalog, f, indent=2, ensure_ascii=False)
-              f.write("\\n")
+              f.write("\n")
 
           with open("payloads.json", encoding="utf-8") as f:
               parsed = json.load(f)
