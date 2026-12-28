@@ -62,6 +62,7 @@ jobs:
           import os
           import re
           import urllib.request
+from urllib.parse import urlparse
           from datetime import datetime, timezone
 
           with open("release.json", encoding="utf-8") as f:
@@ -103,6 +104,11 @@ jobs:
                   raise SystemExit(
                       f"Missing browser_download_url for {asset.get('name')}"
                   )
+              parsed_url = urlparse(download_url)
+              if parsed_url.scheme != "https" or parsed_url.hostname != "github.com":
+                  raise SystemExit(
+                      f"Payload URL must be a public HTTPS GitHub release asset: {download_url}"
+                  )
 
               request = urllib.request.Request(
                   download_url,
@@ -115,6 +121,13 @@ jobs:
                       if not chunk:
                           break
                       digest.update(chunk)
+
+              checksum = digest.hexdigest()
+              expected_digest = asset.get("digest")
+              if expected_digest and expected_digest.lower() != f"sha256:{checksum}":
+                  raise SystemExit(
+                      f"Downloaded SHA-256 does not match GitHub asset digest for {asset['name']}"
+                  )
 
               filename = asset["name"]
               slug = re.sub(r"[^a-z0-9]+", "-", filename.lower()).strip("-")
@@ -133,7 +146,7 @@ jobs:
                       "at /data/ps5-fg-ng/lsfg4.ngp."
                   ),
                   "category": "Gaming",
-                  "checksum": digest.hexdigest(),
+                  "checksum": checksum,
                   "author": (
                       "Community integration: Johnny Eugênio (@johnnybarroso). "
                       "Original FGNG and LSFG4: Swordpdf and bsk193. "
@@ -156,13 +169,29 @@ jobs:
 
           with open("payloads.json", encoding="utf-8") as f:
               parsed = json.load(f)
-          ids = [item["id"] for item in parsed["payloads"]]
-          assert len(ids) == len(set(ids)), "Duplicate payload IDs generated."
-          assert parsed["payloads"] and all(
-              item.get("checksum") and item.get("url") and item.get("filename")
-              for item in parsed["payloads"]
-          )
-          print(f"Generated catalog with {len(payloads)} ELF payload(s).")
+          required = [
+              "id", "name", "filename", "url", "version", "last_update",
+              "description", "category", "checksum", "author", "source", "details_url"
+          ]
+          ids = []
+          for item in parsed["payloads"]:
+              missing = [field for field in required if not item.get(field)]
+              if missing:
+                  raise SystemExit(f"Missing required fields for {item.get('filename')}: {missing}")
+              if not re.fullmatch(r"[0-9a-f]{64}", item["checksum"]):
+                  raise SystemExit(f"Invalid SHA-256 checksum for {item['filename']}")
+              parsed_url = urlparse(item["url"])
+              if parsed_url.scheme != "https" or parsed_url.hostname != "github.com":
+                  raise SystemExit(f"Invalid public download URL for {item['filename']}")
+              ids.append(item["id"])
+          if len(ids) != len(set(ids)):
+              raise SystemExit("Duplicate payload IDs generated.")
+          if not parsed["payloads"]:
+              raise SystemExit("Refusing to publish an empty payload catalog.")
+          with open("payloads.json", "rb") as f:
+              if not f.read().endswith(b"\n"):
+                  raise SystemExit("payloads.json must end with a newline.")
+          print(f"Generated and validated catalog with {len(payloads)} ELF payload(s).")
           PY
 
       - name: Upload payloads.json to the release
