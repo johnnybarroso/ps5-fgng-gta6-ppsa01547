@@ -13,7 +13,7 @@ jobs:
   validate-real-release:
     runs-on: ubuntu-latest
     env:
-      GH_TOKEN: \${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
       TAG: v1.0.0-lsfg4
     steps:
       - name: Fetch published release metadata (read-only)
