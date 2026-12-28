@@ -4,6 +4,7 @@ on:
     branches:
       - experiment/lsfg4-ppsa01547-01.003.001
       - experiment/lsfg4-generator-selector
+      - ci/sdk-1423-validation
     paths:
       - ".github/workflows/build-elf.yml"
       - "tools/port/enable_lsfg4_generator.py"
@@ -84,14 +85,24 @@ jobs:
           echo "HOST_TEST_EXIT=$test_rc" >> "$GITHUB_ENV"
           echo "Host test suite exit code: $test_rc" >> "$GITHUB_STEP_SUMMARY"
           exit 0
-      - name: Install pinned PS5 payload SDK v0.50
+      - name: Build PS5 payload SDK with firmware 14.23 support
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip -o /tmp/ps5-payload-sdk.zip
-          echo "2993a69e52fea04a32bf1753318fc60b3f918ab635bdf946870e7d1849557bb2  /tmp/ps5-payload-sdk.zip" | sha256sum -c -
-          sudo unzip -q /tmp/ps5-payload-sdk.zip -d /opt
+          SDK_COMMIT=6dfb63e80473652badecb1bbe56897a884fd0733
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 cmake meson
+          git clone --no-tags https://github.com/ps5-payload-dev/sdk.git /tmp/ps5-payload-sdk-src
+          cd /tmp/ps5-payload-sdk-src
+          git checkout "$SDK_COMMIT"
+          test "$(git rev-parse HEAD)" = "$SDK_COMMIT"
+          sudo mkdir -p /opt/ps5-payload-sdk
+          sudo make DESTDIR=/opt/ps5-payload-sdk install
           test -x /opt/ps5-payload-sdk/bin/prospero-clang
+          test -s /opt/ps5-payload-sdk/target/lib/crt1.o
+          /opt/ps5-payload-sdk/bin/llvm-objdump -d /opt/ps5-payload-sdk/target/lib/crt1.o > "$GITHUB_WORKSPACE/crt1-disassembly.txt"
+          grep -qi '14230000' "$GITHUB_WORKSPACE/crt1-disassembly.txt"
+          echo "SDK_COMMIT=$SDK_COMMIT" >> "$GITHUB_ENV"
           echo "PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk" >> "$GITHUB_ENV"
       - name: Build pinned PSBC shader compiler
         shell: bash
@@ -134,3 +145,13 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 30
+      - name: Enforce host test result
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${HOST_TEST_EXIT:-not-recorded}" != "0" ]; then
+            echo "Host test suite did not pass: ${HOST_TEST_EXIT:-not-recorded}" >&2
+            exit 1
+          fi
+          echo "Host test suite passed."
