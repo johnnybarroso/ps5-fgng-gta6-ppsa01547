@@ -2,29 +2,34 @@ name: Attach payloads.json to Release
 
 on:
   release:
-    types: [published, edited]
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (leave empty for latest)
+        description: Exact release tag to update (required)
+        required: true
+        type: string
+      replace_existing:
+        description: Replace an existing payloads.json asset on that release
         required: false
-        default: ""
+        default: false
+        type: boolean
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-payloads-json-${{ github.event.release.tag_name || inputs.tag || 'latest' }}
+  group: release-payloads-json-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
   attach-payloads-json:
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-latest
     steps:
       - name: Resolve release tag
         id: release
         env:
-          GH_TOKEN: ${{ github.token }}
           EVENT_TAG: ${{ github.event.release.tag_name }}
           INPUT_TAG: ${{ inputs.tag }}
         shell: bash
@@ -32,10 +37,11 @@ jobs:
           set -euo pipefail
           tag="${EVENT_TAG:-$INPUT_TAG}"
           if [ -z "$tag" ]; then
-            tag="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName')"
+            echo "A specific release tag is required." >&2
+            exit 1
           fi
-          if [ -z "$tag" ]; then
-            echo "No release tag was resolved." >&2
+          if [[ "$tag" == *$'\n'* || "$tag" == *$'\r'* ]]; then
+            echo "Invalid release tag." >&2
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -44,6 +50,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
+          ALLOW_REPLACE: ${{ inputs.replace_existing || 'false' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -52,7 +59,7 @@ jobs:
           python3 - <<'PY'
           import hashlib
           import json
-          import os
+          import re
           import urllib.request
           from datetime import datetime, timezone
 
@@ -68,6 +75,16 @@ jobs:
               raise SystemExit(
                   f"No .elf asset found on release {release.get('tag_name')}; "
                   "refusing to publish an empty catalog."
+              )
+
+          existing_catalog = any(
+              asset.get("name") == "payloads.json" for asset in assets
+          )
+          if existing_catalog and "${ALLOW_REPLACE}".lower() != "true":
+              raise SystemExit(
+                  "payloads.json already exists on this release. "
+                  "Refusing to overwrite it; use workflow_dispatch with "
+                  "replace_existing=true after reviewing the target release."
               )
 
           published_at = release.get("published_at") or release.get("created_at") or ""
@@ -99,23 +116,28 @@ jobs:
                       digest.update(chunk)
 
               filename = asset["name"]
+              slug = re.sub(r"[^a-z0-9]+", "-", filename.lower()).strip("-")
               payloads.append({
-                  "id": "fgng-gta6-multiversion-lsfg4",
+                  "id": f"fgng-gta6-{slug}",
                   "name": "FGNG GTA VI Multi-Version + LSFG4",
                   "filename": filename,
                   "url": download_url,
                   "version": release.get("tag_name", ""),
                   "last_update": last_update,
                   "description": (
-                      "Community FGNG integration for GTA VI with multi-version "
-                      "profiles and the MOTION, FSR3 and LOSSLESS (LSFG4) generators. "
-                      "LOSSLESS requires a user-generated lsfg4.ngp pack at "
-                      "/data/ps5-fg-ng/lsfg4.ngp."
+                      "Unofficial community integration of FGNG for GTA VI, "
+                      "combining the upstream multi-version profile architecture "
+                      "with the LSFG4 backend. Includes MOTION, FSR3 and LOSSLESS "
+                      "(LSFG4). LOSSLESS requires a user-generated lsfg4.ngp pack "
+                      "at /data/ps5-fg-ng/lsfg4.ngp."
                   ),
                   "category": "Gaming",
                   "checksum": digest.hexdigest(),
-                  "author": "Johnny Eugênio (@johnnybarroso), community integration; "
-                            "upstream credits are documented in the repository.",
+                  "author": (
+                      "Community integration: Johnny Eugênio (@johnnybarroso). "
+                      "Original FGNG and LSFG4: Swordpdf and bsk193. "
+                      "GTA VI multi-version architecture: jamesst20."
+                  ),
                   "source": "https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547",
                   "details_url": (
                       "https://github.com/johnnybarroso/"
@@ -129,13 +151,14 @@ jobs:
           }
           with open("payloads.json", "w", encoding="utf-8") as f:
               json.dump(catalog, f, indent=2, ensure_ascii=False)
-              f.write("\n")
+              f.write("\\n")
 
-          # Validate the exact artifact before uploading it.
           with open("payloads.json", encoding="utf-8") as f:
               parsed = json.load(f)
+          ids = [item["id"] for item in parsed["payloads"]]
+          assert len(ids) == len(set(ids)), "Duplicate payload IDs generated."
           assert parsed["payloads"] and all(
-              item.get("checksum") and item.get("url")
+              item.get("checksum") and item.get("url") and item.get("filename")
               for item in parsed["payloads"]
           )
           print(f"Generated catalog with {len(payloads)} ELF payload(s).")
@@ -145,4 +168,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
-        run: gh release upload "$TAG" payloads.json --repo "$GITHUB_REPOSITORY" --clobber
+          ALLOW_REPLACE: ${{ inputs.replace_existing || 'false' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$ALLOW_REPLACE" = "true" ]; then
+            gh release upload "$TAG" payloads.json --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release upload "$TAG" payloads.json --repo "$GITHUB_REPOSITORY"
+          fi
