@@ -4,9 +4,11 @@ on:
     branches:
       - experiment/lsfg4-ppsa01547-01.003.001
       - experiment/lsfg4-generator-selector
+      - feat/web-updater-catalog
     paths:
       - ".github/workflows/build-elf.yml"
       - "tools/port/enable_lsfg4_generator.py"
+      - "tools/port/inject_web_updater.py"
   workflow_dispatch:
 permissions:
   contents: read
@@ -73,6 +75,15 @@ jobs:
           python3 ../tools/port/enable_lsfg4_generator.py
           git diff --check
           git diff -- loader/patch.c tests/host/versions_test.c tests/host/motion_test.cpp switches/switches.def core/show.c core/pack.c tests/host/switch_test.c > ../integration-fixes.patch
+      - name: Inject catalog-driven updater into the FGNG web interface
+        working-directory: source
+        run: |
+          set -euo pipefail
+          python3 ../tools/port/inject_web_updater.py
+          grep -q 'id="fgng-updater"' web/index.html
+          grep -q 'SHA-256 mismatch' web/index.html
+          git diff --check
+
       - name: Run complete host test suite (QA gate recorded, build continues)
         working-directory: source
         continue-on-error: true
