@@ -100,7 +100,7 @@ jobs:
           sudo make DESTDIR=/opt/ps5-payload-sdk install
           test -x /opt/ps5-payload-sdk/bin/prospero-clang
           test -s /opt/ps5-payload-sdk/target/lib/crt1.o
-          /opt/ps5-payload-sdk/bin/llvm-objdump -d /opt/ps5-payload-sdk/target/lib/crt1.o > "$GITHUB_WORKSPACE/crt1-disassembly.txt"
+          llvm-objdump-18 -d /opt/ps5-payload-sdk/target/lib/crt1.o > "$GITHUB_WORKSPACE/crt1-disassembly.txt"
           grep -qi '14230000' "$GITHUB_WORKSPACE/crt1-disassembly.txt"
           echo "SDK_COMMIT=$SDK_COMMIT" >> "$GITHUB_ENV"
           echo "PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk" >> "$GITHUB_ENV"
