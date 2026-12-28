@@ -1,4 +1,4 @@
-name: Validate payload catalog fixture
+name: Validate payload catalog against published release
 
 on:
   pull_request:
@@ -10,33 +10,19 @@ permissions:
   contents: read
 
 jobs:
-  catalog-fixture:
+  validate-real-release:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: \${{ github.token }}
+      TAG: v1.0.0-lsfg4
     steps:
-      - name: Create harmless ELF fixture and release metadata
+      - name: Fetch published release metadata (read-only)
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p fixture
-          printf 'FGNG CATALOG VALIDATION FIXTURE - NOT AN EXECUTABLE PAYLOAD\n' > fixture/catalog-fixture.elf
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          fixture = Path("fixture/catalog-fixture.elf").resolve()
-          release = {
-              "tag_name": "catalog-fixture-validation",
-              "published_at": "2026-12-28T00:00:00Z",
-              "assets": [{
-                  "name": fixture.name,
-                  "browser_download_url": fixture.as_uri()
-              }]
-          }
-          Path("fixture/release.json").write_text(
-              json.dumps(release, indent=2) + "\n", encoding="utf-8"
-          )
-          PY
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
 
-      - name: Generate catalog using fixture metadata
+      - name: Generate and validate catalog using real HTTPS release assets
         shell: bash
         run: |
           set -euo pipefail
@@ -47,26 +33,52 @@ jobs:
           import urllib.request
           from datetime import datetime, timezone
           from pathlib import Path
+          from urllib.parse import urlparse
 
-          release = json.loads(Path("fixture/release.json").read_text(encoding="utf-8"))
+          release = json.loads(Path("release.json").read_text(encoding="utf-8"))
+          assets = release.get("assets", [])
           elf_assets = [
-              asset for asset in release.get("assets", [])
+              asset for asset in assets
               if asset.get("name", "").lower().endswith(".elf")
           ]
           if not elf_assets:
-              raise SystemExit("No .elf fixture found; refusing to create an empty catalog.")
+              raise SystemExit("No ELF assets found on the selected published release.")
+
+          published_at = release.get("published_at") or release.get("created_at") or ""
+          last_update = datetime.fromisoformat(
+              published_at.replace("Z", "+00:00")
+          ).astimezone(timezone.utc).date().isoformat()
 
           payloads = []
+          downloaded_files = []
           for asset in elf_assets:
-              url = asset["browser_download_url"]
-              request = urllib.request.Request(url, headers={"User-Agent": "FGNG-release-catalog/1.0"})
+              url = asset.get("browser_download_url", "")
+              parsed = urlparse(url)
+              if parsed.scheme != "https" or parsed.hostname != "github.com":
+                  raise SystemExit(f"Not a public GitHub HTTPS release URL: {url}")
+
+              request = urllib.request.Request(
+                  url, headers={"User-Agent": "FGNG-release-catalog-validation/1.0"}
+              )
               digest = hashlib.sha256()
-              with urllib.request.urlopen(request, timeout=30) as response:
+              total_bytes = 0
+              local_name = Path("downloaded") / asset["name"]
+              local_name.parent.mkdir(parents=True, exist_ok=True)
+              with urllib.request.urlopen(request, timeout=120) as response, local_name.open("wb") as output:
                   while True:
                       chunk = response.read(1024 * 1024)
                       if not chunk:
                           break
                       digest.update(chunk)
+                      output.write(chunk)
+                      total_bytes += len(chunk)
+
+              checksum = digest.hexdigest()
+              expected_digest = asset.get("digest")
+              if expected_digest and expected_digest.lower() != f"sha256:{checksum}":
+                  raise SystemExit(f"GitHub API digest mismatch for {asset['name']}")
+              if total_bytes != asset.get("size"):
+                  raise SystemExit(f"Downloaded byte count mismatch for {asset['name']}")
 
               filename = asset["name"]
               slug = re.sub(r"[^a-z0-9]+", "-", filename.lower()).strip("-")
@@ -75,10 +87,8 @@ jobs:
                   "name": "FGNG GTA VI Multi-Version + LSFG4",
                   "filename": filename,
                   "url": url,
-                  "version": release.get("tag_name", ""),
-                  "last_update": datetime.fromisoformat(
-                      release["published_at"].replace("Z", "+00:00")
-                  ).astimezone(timezone.utc).date().isoformat(),
+                  "version": release["tag_name"],
+                  "last_update": last_update,
                   "description": (
                       "Unofficial community integration of FGNG for GTA VI, "
                       "combining the upstream multi-version profile architecture "
@@ -87,7 +97,7 @@ jobs:
                       "at /data/ps5-fg-ng/lsfg4.ngp."
                   ),
                   "category": "Gaming",
-                  "checksum": digest.hexdigest(),
+                  "checksum": checksum,
                   "author": (
                       "Community integration: Johnny Eugênio (@johnnybarroso). "
                       "Original FGNG and LSFG4: Swordpdf and bsk193. "
@@ -96,45 +106,59 @@ jobs:
                   "source": "https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547",
                   "details_url": "https://github.com/johnnybarroso/ps5-fgng-gta6-ppsa01547#readme"
               })
+              downloaded_files.append({
+                  "filename": filename,
+                  "bytes": total_bytes,
+                  "sha256": checksum,
+                  "url": url
+              })
 
-          catalog = {"name": "FGNG GTA VI Community Payloads", "payloads": payloads}
-          output = Path("payloads.json")
-          output.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-          parsed = json.loads(output.read_text(encoding="utf-8"))
           required = [
               "id", "name", "filename", "url", "version", "last_update",
               "description", "category", "checksum", "author", "source", "details_url"
           ]
           ids = []
-          for item in parsed["payloads"]:
+          for item in payloads:
               missing = [field for field in required if not item.get(field)]
               if missing:
                   raise SystemExit(f"Missing required fields: {missing}")
               if not re.fullmatch(r"[0-9a-f]{64}", item["checksum"]):
-                  raise SystemExit("Invalid SHA-256 format.")
+                  raise SystemExit(f"Invalid SHA-256 format: {item['filename']}")
               ids.append(item["id"])
           if len(ids) != len(set(ids)):
               raise SystemExit("Duplicate payload IDs.")
+
+          catalog = {"name": "FGNG GTA VI Community Payloads", "payloads": payloads}
+          output = Path("payloads.json")
+          output.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+          parsed = json.loads(output.read_text(encoding="utf-8"))
+          if len(parsed["payloads"]) != len(elf_assets):
+              raise SystemExit("Catalog payload count does not match release ELF asset count.")
           if not output.read_bytes().endswith(b"\n"):
               raise SystemExit("Catalog must end with a newline.")
 
-          fixture_bytes = Path("fixture/catalog-fixture.elf").read_bytes()
-          expected = hashlib.sha256(fixture_bytes).hexdigest()
-          actual = parsed["payloads"][0]["checksum"]
-          if actual != expected:
-              raise SystemExit("Catalog checksum does not match fixture bytes.")
-
-          print(f"Validated {len(parsed['payloads'])} payload(s), {len(required)} required fields, unique IDs, JSON syntax, newline, and SHA-256.")
-          print(f"Fixture SHA-256: {expected}")
+          Path("validation-report.json").write_text(
+              json.dumps({
+                  "release_tag": release["tag_name"],
+                  "release_url": release["html_url"],
+                  "payload_count": len(payloads),
+                  "required_fields": required,
+                  "downloads": downloaded_files
+              }, indent=2) + "\n",
+              encoding="utf-8"
+          )
+          print(f"Validated {len(payloads)} real ELF release asset(s) from {release['tag_name']}.")
+          for item in downloaded_files:
+              print(f"{item['filename']}: {item['bytes']} bytes, SHA-256 {item['sha256']}")
           PY
 
-      - name: Upload catalog for manual inspection
+      - name: Upload real-release catalog and validation report
         uses: actions/upload-artifact@v4
         with:
-          name: payloads-json-fixture-validation
+          name: payloads-json-real-release-validation
           path: |
             payloads.json
-            fixture/catalog-fixture.elf
+            validation-report.json
+            downloaded/*.elf
           if-no-files-found: error
           retention-days: 7
