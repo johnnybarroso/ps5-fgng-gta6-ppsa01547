@@ -1,0 +1,70 @@
+name: Validate payload catalog against published release
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/release-payloads-json.yml"
+      - ".github/workflows/catalog-fixture-validation.yml"
+      - "scripts/generate_payloads.py"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-real-release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v1.0.0-lsfg4
+    steps:
+      - name: Check out PR branch
+        uses: actions/checkout@v4
+
+      - name: Fetch published release metadata (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+
+      - name: Generate catalog using the production generator and real HTTPS assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/generate_payloads.py release.json payloads.json --download-dir downloaded
+
+      - name: Create validation report
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          release = json.loads(Path("release.json").read_text(encoding="utf-8"))
+          catalog = json.loads(Path("payloads.json").read_text(encoding="utf-8"))
+          report = {
+              "release_tag": release["tag_name"],
+              "release_url": release["html_url"],
+              "payload_count": len(catalog["payloads"]),
+              "required_fields": [
+                  "id", "name", "filename", "url", "version", "last_update",
+                  "description", "category", "checksum", "author", "source", "details_url"
+              ],
+              "payloads": catalog["payloads"]
+          }
+          Path("validation-report.json").write_text(
+              json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+              encoding="utf-8"
+          )
+          PY
+
+      - name: Upload real-release catalog and validation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: payloads-json-real-release-validation
+          path: |
+            payloads.json
+            validation-report.json
+            downloaded/*.elf
+          if-no-files-found: error
+          retention-days: 7
