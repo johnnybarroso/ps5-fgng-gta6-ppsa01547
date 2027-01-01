@@ -5,9 +5,14 @@ The updater only downloads and verifies a compatible ELF. Upload/reload remains 
 explicit user action in Payload Manager; this script does not invent a console API.
 """
 from pathlib import Path
+import os
+import re
 import sys
 
 HTML = Path("web/index.html")
+CURRENT_VERSION = os.environ.get("FGNG_COMMUNITY_VERSION", "v1.0.0-lsfg4").strip()
+if not re.fullmatch(r"v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?", CURRENT_VERSION):
+    raise SystemExit(f"invalid FGNG_COMMUNITY_VERSION: {CURRENT_VERSION!r}")
 if not HTML.is_file():
     raise SystemExit("web/index.html not found; run from the upstream FGNG source root")
 
@@ -51,7 +56,7 @@ js = r"""
 <script>
 "use strict";
 (() => {
-  const CURRENT = "v1.0.0-lsfg4";
+  const CURRENT = "__FGNG_CURRENT_VERSION__";
   const PAYLOAD_ID = "fgng-gta6-multiversion-lsfg4";
   const RELEASES = "https://api.github.com/repos/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases?per_page=100";
   const ASSET_NAME = "FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf";
@@ -200,5 +205,7 @@ js = r"""
 src = src.replace("</style>", css + "\n</style>", 1)
 src = src.replace('<footer id="foot"></footer>', panel + '\n<footer id="foot"></footer>', 1)
 src = src.replace("</body>", js + "\n</body>", 1)
+js = js.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
+src = src.replace("</body>", js + "\\n</body>", 1)
 HTML.write_text(src, encoding="utf-8")
 print("Injected FGNG updater panel and browser-side SHA-256 verification.")
