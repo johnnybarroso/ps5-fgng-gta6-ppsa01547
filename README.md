@@ -40,6 +40,12 @@ The FGNG settings menu provides:
 
 The web settings interface also identifies the LSFG4 pack requirement and its exact destination.
 
+## Built-in release updater
+
+The FGNG web settings page checks the repository's GitHub Releases automatically when it opens, when it returns to the foreground, and once per hour while it remains open. It looks for the exact ELF asset for GTA VI `PPSA01547 01.003.001`, compares the release tag with the version embedded in the installed build, and verifies the downloaded file against GitHub's SHA-256 asset digest before saving it.
+
+The updater **does not install or replace the payload automatically**. After a verified download, back up the current ELF, install the downloaded file through Payload Manager, reload FGNG, and restart GTA VI. If the web settings page is closed or the console is offline, no background polling occurs.
+
 ## Supported GTA VI profiles
 
 The multi-version profile architecture supports the combinations defined by upstream PR #281:
@@ -69,6 +75,7 @@ If the pack is missing, invalid or incompatible, LSFG4 cannot run. See the guide
 - **Community integration — Johnny Eugênio ([@johnnybarroso](https://github.com/johnnybarroso)):** integration of the upstream multi-version architecture with the LSFG4 backend; source reconciliation, generator integration, web interface adaptation, package handling, documentation, automated build/validation workflows and real-hardware QA.
 
 This repository does not claim authorship of the original FGNG engine, the upstream LSFG4 backend or jamesst20's multi-version architecture. The community contribution is the integration of those components.
+A **Project Credits** row is also available inside GTA VI under FGNG Settings > About & Credits.
 
 ## Upstream references
 
