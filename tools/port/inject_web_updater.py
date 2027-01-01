@@ -158,17 +158,18 @@ js = r"""
       if (!Array.isArray(releases)) throw new Error("Invalid GitHub releases response");
       let match=null;
       for (const release of releases) {
-        if (!release || release.draft || !release.tag_name || !Array.isArray(release.assets)) continue;
+        if (!release || release.draft || !release.tag_name || !versionParts(release.tag_name) || !Array.isArray(release.assets)) continue;
         const asset=release.assets.find(x=>x && x.name===ASSET_NAME);
         if (!asset) continue;
-        const digest=String(asset.digest || "");
-        const checksum=digest.replace(/^sha256:/i,"").toLowerCase();
-        if (!/^[a-f0-9]{64}$/.test(checksum))
-          throw new Error("Release "+release.tag_name+" has no valid GitHub SHA-256 asset digest");
-        match={version:release.tag_name,filename:asset.name,checksum,html_url:release.html_url};
-        break;
+        const candidate={version:release.tag_name,filename:asset.name,digest:String(asset.digest || ""),html_url:release.html_url};
+        if (!match || compareVersion(candidate.version,match.version)>0) match=candidate;
       }
       if (!match) throw new Error("No release contains the compatible PPSA01547 01.003.001 ELF asset");
+      const checksum=match.digest.replace(/^sha256:/i,"").toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(checksum))
+        throw new Error("Latest compatible release "+match.version+" has no valid GitHub SHA-256 asset digest");
+      match.checksum=checksum;
+      delete match.digest;
       lastCheck=now;
       if (compareVersion(match.version,CURRENT)<=0) {
         say("FGNG is up to date ("+CURRENT+"). Latest compatible release: "+match.version+".","good");
