@@ -203,8 +203,8 @@ js = r"""
 </script>
 """
 src = src.replace("</style>", css + "\n</style>", 1)
-src = src.replace('<footer id="foot"></footer>', panel + '\n<footer id="foot"></footer>', 1)
 panel = panel.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
+src = src.replace('<footer id="foot"></footer>', panel + '\n<footer id="foot"></footer>', 1)
 js = js.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
 src = src.replace("</body>", js + "\n</body>", 1)
 HTML.write_text(src, encoding="utf-8")
