@@ -519,6 +519,11 @@ new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces i
 """
 src = src[:a] + new_test + src[b:]
 p.write_text(src, encoding="utf-8")
+# Regenerate the switch reference from the final table, then correct its legacy migration note below.
+subprocess.run(
+    [sys.executable, "tools/gen_switches.py", "docs", "switches/switches.def", "docs/SWITCHES.md"],
+    check=True,
+)
 tick = chr(96)
 replace_once(
     "docs/SWITCHES.md",
