@@ -71,6 +71,11 @@ replace_once(
     '    EXPECT(set(&cfg, "generator", "0") == 0 && cfg.generator == 0);\n',
 )
 replace_once(
+    "tests/host/switch_test.c",
+    "    EXPECT(ng_switch_count == 76);",
+    "    EXPECT(ng_switch_count == 77);",
+)
+replace_once(
     "core/pack.c",
     " * The file is the switch: there as the game starts, the pack makes the added frames wherever the setting Generator\n"
     " * is MOTION, in MOTION's place; with Generator = FSR3 it rests and FSR3 runs, so the game's own Generator row goes\n"
