@@ -21,6 +21,12 @@ replace_once(
     'NG_SWITCH(generator,   USER,  0, 0,   1, 0, "Generator: 0 = MOTION, 1 = FSR3")',
     'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "MOTION is the original FGNG method; FSR3 uses AMD optical flow; LOSSLESS uses Lossless Scaling Frame Generation 4.0. Generate lsfg4.ngp from your own Lossless Scaling 4.0 installation and copy it to /data/ps5-fg-ng/. If missing or unusable, LOSSLESS falls back to MOTION.")',
 )
+# A fixed one-option Stepper is used as a read-only credits row in GTA VI's own FGNG tab.
+replace_once(
+    "switches/switches.def",
+    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "MOTION is the original FGNG method; FSR3 uses AMD optical flow; LOSSLESS uses Lossless Scaling Frame Generation 4.0. Generate lsfg4.ngp from your own Lossless Scaling 4.0 installation and copy it to /data/ps5-fg-ng/. If missing or unusable, LOSSLESS falls back to MOTION.")',
+    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "MOTION is the original FGNG method; FSR3 uses AMD optical flow; LOSSLESS uses Lossless Scaling Frame Generation 4.0. Generate lsfg4.ngp from your own Lossless Scaling 4.0 installation and copy it to /data/ps5-fg-ng/. If missing or unusable, LOSSLESS falls back to MOTION.")\nNG_SWITCH(credits_info, USER, 0, 0, 0, 0, "Read-only project attribution. This row has one fixed value and cannot change a setting.")',
+)
 replace_once(
     "switches/switches.def",
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
@@ -82,6 +88,18 @@ replace_once(
     "   generator, and Generator = FSR3 selects FSR3. The setting is live, so you can switch among all three while the\n"
     "   game runs. If the LOSSLESS pack is missing or cannot run, FGNG falls back to MOTION.\n",
 )
+replace_once(
+    "switches/switches.def",
+    'NG_MENU(graphics_forget, "Forget Graphics Changes", "On: your changes on FGNG Graphics are forgotten, and the next game start has the game\\'s own values there. Then Off again.", "", LIVE)',
+    'NG_MENU(graphics_forget, "Forget Graphics Changes", "On: your changes on FGNG Graphics are forgotten, and the next game start has the game\\'s own values there. Then Off again.", "", LIVE)\nNG_SECTION(about, "About & Credits")\nNG_MENU(credits_info, "Project Credits", "Original FGNG project and LSFG4 backend by Swordpdf and bsk193. GTA VI multi-version profiles by jamesst20. Community integration, LSFG4 packaging and QA by Johnny Barroso.", "Community integration", LIVE)',
+)
+
+replace_once(
+    "games/gta6/gametab.py",
+    '    "vi_ultrawide": 0xF940DF08, "vi_dismember": 0x6D126853,',
+    '    "vi_ultrawide": 0xF940DF08, "vi_dismember": 0x6D126853, "credits_info": 0x40182176,',
+)
+
 # Give Generator the probed three-option list previously used by HUD. HUD
 # remains a named numeric row; all other in-game Stepper mappings stay unchanged.
 for version in ("01.002.001", "01.003.001"):
