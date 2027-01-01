@@ -111,6 +111,19 @@ jobs:
           git -C "$TMP" add "$ELF" manifest.json
           git -C "$TMP" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish updater asset for $RELEASE_TAG"
           git -C "$TMP" push --force origin HEAD:refs/heads/updates
+          RAW_BASE="https://raw.githubusercontent.com/$GH_REPO/updates"
+          RAW_MANIFEST="$RAW_BASE/manifest.json?v=$RELEASE_TAG"
+          for attempt in {1..12}; do
+            if curl -fsS "$RAW_MANIFEST" -o "$TMP/manifest.remote.json" && cmp -s "$TMP/manifest.json" "$TMP/manifest.remote.json"; then
+              break
+            fi
+            sleep 5
+          done
+          cmp -s "$TMP/manifest.json" "$TMP/manifest.remote.json"
+          for url in "$RAW_MANIFEST" "$RAW_BASE/$ELF?v=$RELEASE_TAG"; do
+            curl -fsS -D "$TMP/headers" -o /dev/null -H 'Origin: https://example.com' "$url"
+            grep -qi '^access-control-allow-origin: \\*' "$TMP/headers"
+          done
           git worktree remove --force "$TMP"
           rmdir "$TMP_ROOT"
 
