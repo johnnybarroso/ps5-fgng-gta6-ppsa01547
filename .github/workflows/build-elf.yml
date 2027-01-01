@@ -5,6 +5,7 @@ on:
       - experiment/lsfg4-ppsa01547-01.003.001
       - experiment/lsfg4-generator-selector
       - feat/web-updater-catalog
+      - feat/fgng-in-game-i18n-credits
     paths:
       - ".github/workflows/build-elf.yml"
       - "tools/port/enable_lsfg4_generator.py"
@@ -84,17 +85,13 @@ jobs:
           grep -q 'SHA-256 mismatch' web/index.html
           git diff --check
 
-      - name: Run complete host test suite (QA gate recorded, build continues)
+      - name: Run complete host test suite (mandatory QA gate)
         working-directory: source
-        continue-on-error: true
         shell: bash
         run: |
-          set +e
+          set -euo pipefail
           make -j1 test PY='python3 -I -X faulthandler' 2>&1 | tee ../host-tests.log
-          test_rc=${PIPESTATUS[0]}
-          echo "HOST_TEST_EXIT=$test_rc" >> "$GITHUB_ENV"
-          echo "Host test suite exit code: $test_rc" >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          echo "Host test suite: PASS" >> "$GITHUB_STEP_SUMMARY"
       - name: Install pinned PS5 payload SDK v0.50
         shell: bash
         run: |
@@ -118,9 +115,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The host suite already ran above and its failure is recorded. Mark only
-          # its failing generated-menu stamp old so `all` can compile the QA ELF.
-          make -o build/host/gametab_gen_test.ok -j2 all
+          # The mandatory host test suite passed above; build the release payload.
+          make -j2 all
           test -s build/release/ps5-fg-ng.elf
           file build/release/ps5-fg-ng.elf
           sha256sum build/release/ps5-fg-ng.elf | tee ../FGNG-LSFG4-SHA256SUMS.txt
@@ -134,7 +130,7 @@ jobs:
           cp host-tests.log dist/ 2>/dev/null || true
           {
             echo "LSFG4 integration QA build (not a release)"
-            echo "Host test suite exit code: ${HOST_TEST_EXIT:-not-recorded}"
+            echo "Host test suite: PASS (required build gate)"
             cat dist/upstream-refs.txt
             echo
             cat dist/FGNG-LSFG4-SHA256SUMS.txt
