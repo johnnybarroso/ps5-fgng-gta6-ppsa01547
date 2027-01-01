@@ -21,16 +21,10 @@ replace_once(
     'NG_SWITCH(generator,   USER,  0, 0,   1, 0, "Generator: 0 = MOTION, 1 = FSR3")',
     'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "MOTION is the original FGNG method; FSR3 uses AMD optical flow; LOSSLESS uses Lossless Scaling Frame Generation 4.0. Generate lsfg4.ngp from your own Lossless Scaling 4.0 installation and copy it to /data/ps5-fg-ng/. If missing or unusable, LOSSLESS falls back to MOTION.")',
 )
-# A fixed one-option Stepper is used as a read-only credits row in GTA VI's own FGNG tab.
-replace_once(
-    "switches/switches.def",
-    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "MOTION is the original FGNG method; FSR3 uses AMD optical flow; LOSSLESS uses Lossless Scaling Frame Generation 4.0. Generate lsfg4.ngp from your own Lossless Scaling 4.0 installation and copy it to /data/ps5-fg-ng/. If missing or unusable, LOSSLESS falls back to MOTION.")',
-    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "MOTION is the original FGNG method; FSR3 uses AMD optical flow; LOSSLESS uses Lossless Scaling Frame Generation 4.0. Generate lsfg4.ngp from your own Lossless Scaling 4.0 installation and copy it to /data/ps5-fg-ng/. If missing or unusable, LOSSLESS falls back to MOTION.")\nNG_SWITCH(credits_info, USER, 0, 0, 0, 0, "Read-only project attribution. This row has one fixed value and cannot change a setting.")',
-)
 replace_once(
     "switches/switches.def",
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
-    """NG_MENU(generator, "Generator", "LSFG4 requires lsfg4.ngp from Lossless Scaling 4.0 in /data/ps5-fg-ng/.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "LSFG4 pack: /data/ps5-fg-ng/lsfg4.ngp. Credits: Swordpdf, bsk193, jamesst20, Johnny Eugênio.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
 replace_once(
     "switches/switches.def",
@@ -71,16 +65,6 @@ replace_once(
     '    EXPECT(set(&cfg, "generator", "0") == 0 && cfg.generator == 0);\n',
 )
 replace_once(
-    "tests/host/switch_test.c",
-    "    EXPECT(ng_switch_count == 76);",
-    "    EXPECT(ng_switch_count == 77);",
-)
-replace_once(
-    "tests/host/switch_test.c",
-    "    EXPECT(ng_switch_count == 92);",
-    "    EXPECT(ng_switch_count == 93);",
-)
-replace_once(
     "core/pack.c",
     " * The file is the switch: there as the game starts, the pack makes the added frames wherever the setting Generator\n"
     " * is MOTION, in MOTION's place; with Generator = FSR3 it rests and FSR3 runs, so the game's own Generator row goes\n"
@@ -98,13 +82,7 @@ replace_once(
     "   generator, and Generator = FSR3 selects FSR3. The setting is live, so you can switch among all three while the\n"
     "   game runs. If the LOSSLESS pack is missing or cannot run, FGNG falls back to MOTION.\n",
 )
-replace_once(
-    "switches/switches.def",
-    """NG_MENU(graphics_forget, "Forget Graphics Changes", "On: your changes on FGNG Graphics are forgotten, and the next game start has the game's own values there. Then Off again.", "", LIVE)""",
-    """NG_MENU(graphics_forget, "Forget Graphics Changes", "On: your changes on FGNG Graphics are forgotten, and the next game start has the game's own values there. Then Off again.", "", LIVE)
-NG_SECTION(about, "About & Credits")
-NG_MENU(credits_info, "Project Credits", "FGNG/LSFG4: Swordpdf and bsk193. GTA VI profiles: jamesst20. Integration and QA: Johnny Eugênio.", "Community integration", LIVE)""",
-)
+
 
 
 # Give Generator the probed three-option list previously used by HUD. HUD
@@ -117,11 +95,6 @@ for version in ("01.002.001", "01.003.001"):
     if src.count("BASE_ROWS = 18") != 1:
         raise SystemExit(f"{p}: expected the known 18-row base layout")
     src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 17")
-    credits_old = '"vi_ultrawide": 0xF940DF08, "vi_dismember": 0x6D126853,'
-    credits_new = credits_old + ' "credits_info": 0x40182176,'
-    if src.count(credits_old) != 1:
-        raise SystemExit(f"{p}: cannot locate unused credits Stepper list")
-    src = src.replace(credits_old, credits_new)
     old = '"generator": 0x2DB6307E, "mode":'
     new = '"generator": 0x12CE3FA6, "mode":'
     if src.count(old) != 1:
@@ -182,11 +155,7 @@ replace_once(
     '    "generator": (0x2DB6307E, ["MOTION", "FSR3"]),',
     '    "generator": (0x12CE3FA6, ["MOTION", "FSR3", "LOSSLESS"]),',
 )
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '    "vi_dismember": (0x6D126853, ["Off", "25 %", "50 %", "100 %"]),',
-    '    "vi_dismember": (0x6D126853, ["Off", "25 %", "50 %", "100 %"]),\n    "credits_info": (0x40182176, ["Community integration"]),',
-)
+
 replace_once(
     "tests/host/gametab_gen_test.py",
     'NUMBER_ROWS = {"sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
@@ -195,17 +164,17 @@ replace_once(
 replace_once(
     "tests/host/gametab_gen_test.py",
     '"the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles"',
-    '"the 49 rows: 18 Steppers with names, 5 numbers, the rest toggles"',
+    '"the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles"',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 66',
-    'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 65',
+    'len(set(r["list"] for r in plain if r["list"])) == 17 and len(set(used)) == len(used) == 64',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     '"one list per row, every option key once (66 options)"',
-    '"one list per row, every option key once (65 options)"',
+    '"one list per row, every option key once (64 options)"',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
@@ -214,34 +183,30 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
-    '"BORROW_ROWS: the eighteen named rows"',
-    '"BORROW_ROWS: the eighteen named rows"',
+    '"BORROW_ROWS: the seventeen named rows"',
+    '"BORROW_ROWS: the seventeen named rows"',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     'consts["list_texts"] == 66',
-    'consts["list_texts"] == 65',
+    'consts["list_texts"] == 64',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     'len(m["table"]) - 66',
-    'len(m["table"]) - 65',
+    'len(m["table"]) - 64',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     '"build: the 66 option texts counted"',
-    '"build: the 65 option texts counted"',
+    '"build: the 64 option texts counted"',
 )
 replace_once(
     "tests/host/gametab_test.c",
     '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\n',
     '    { "generator", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "MOTION", "FSR3", "LOSSLESS" } },\n',
 )
-replace_once(
-    "tests/host/gametab_test.c",
-    '    { "vi_dismember", 0x6d126853, 4, 1, { 0x3ee7fd18, 0x2c1d9043, 0xe15bd158, 0x3d5dfbcb }, { "Off", "25 %", "50 %", "100 %" } },\n',
-    '    { "vi_dismember", 0x6d126853, 4, 1, { 0x3ee7fd18, 0x2c1d9043, 0xe15bd158, 0x3d5dfbcb }, { "Off", "25 %", "50 %", "100 %" } },\n    { "credits_info", 0x40182176, 1, 1, { 0x2712dab2 }, { "Community integration" } },\n',
-)
+
 replace_once(    "tests/host/gametab_test.c",
     '    { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game\'s UI mark", "Always", "None" } },\n',
     "",
@@ -260,7 +225,7 @@ replace_once(
 replace_once(
     "tests/host/gametab_test.c",
     "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
-    "listed == STEPPERS && STEPPERS == 18 && added == 11 && in_block == 7 && options == 65",
+    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
 )
 replace_once(
     "tests/host/gametab_test.c",
@@ -297,7 +262,7 @@ test_src = test_path.read_text(encoding="utf-8")
 old = "0 of its 30 rows on"
 if test_src.count(old) != 2:
     raise SystemExit(f"tests/host/gametab_test.c: expected two menu-block row-count checks, found {test_src.count(old)}")
-test_path.write_text(test_src.replace(old, "0 of its 32 rows on"), encoding="utf-8")
+test_path.write_text(test_src.replace(old, "0 of its 31 rows on"), encoding="utf-8")
 replace_once(
     "tests/host/gametab_test.c",
     "game_menu=added: 18 rows in its own tab",
@@ -310,8 +275,8 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_test.c",
-    "game_menu_lists=18 rows show the game's Stepper with FGNG's names:",
-    "game_menu_lists=18 rows show the game's Stepper with FGNG's names:",
+    "game_menu_lists=17 rows show the game's Stepper with FGNG's names:",
+    "game_menu_lists=17 rows show the game's Stepper with FGNG's names:",
 )
 replace_once(
     "tests/host/gametab_test.c",
@@ -321,13 +286,9 @@ replace_once(
 replace_once(
     "tests/host/gametab_test.c",
     "render 0x3726cccf, fps_counter 0x946b57e2; 6 more in NG's menu block",
-    "render 0x3726cccf, fps_counter 0x946b57e2; 7 more in NG's menu block",
+    "render 0x3726cccf, fps_counter 0x946b57e2; 6 more in NG's menu block",
 )
-replace_once(
-    "tests/host/gametab_test.c",
-    ', vi_dismember 0x6d126853\\n") &&',
-    ', vi_dismember 0x6d126853, credits_info 0x40182176\\n") &&',
-)
+
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
 # must move to v6 and preserve generator=2 rather than rewriting the player's choice.
