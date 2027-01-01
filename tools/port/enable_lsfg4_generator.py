@@ -96,11 +96,6 @@ NG_SECTION(about, "About & Credits")
 NG_MENU(credits_info, "Project Credits", "Original FGNG project and LSFG4 backend by Swordpdf and bsk193. GTA VI multi-version profiles by jamesst20. Community integration, LSFG4 packaging and QA by Johnny Barroso.", "Community integration", LIVE)""",
 )
 
-replace_once(
-    "games/gta6/gametab.py",
-    '    "vi_ultrawide": 0xF940DF08, "vi_dismember": 0x6D126853,',
-    '    "vi_ultrawide": 0xF940DF08, "vi_dismember": 0x6D126853, "credits_info": 0x40182176,',
-)
 
 # Give Generator the probed three-option list previously used by HUD. HUD
 # remains a named numeric row; all other in-game Stepper mappings stay unchanged.
@@ -112,6 +107,11 @@ for version in ("01.002.001", "01.003.001"):
     if src.count("BASE_ROWS = 18") != 1:
         raise SystemExit(f"{p}: expected the known 18-row base layout")
     src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 17")
+    credits_old = '"vi_ultrawide": 0xF940DF08, "vi_dismember": 0x6D126853,'
+    credits_new = credits_old + ' "credits_info": 0x40182176,'
+    if src.count(credits_old) != 1:
+        raise SystemExit(f"{p}: cannot locate unused credits Stepper list")
+    src = src.replace(credits_old, credits_new)
     old = '"generator": 0x2DB6307E, "mode":'
     new = '"generator": 0x12CE3FA6, "mode":'
     if src.count(old) != 1:
