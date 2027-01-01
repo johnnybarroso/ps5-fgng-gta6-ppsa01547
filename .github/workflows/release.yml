@@ -28,9 +28,9 @@ jobs:
 
       - name: Download the tested LSFG4 integration build
         env:
-          GH_TOKEN: ${ github.token }
-          GH_REPO: ${ github.repository }
-          GH_SHA: ${ github.sha }
+          GH_TOKEN: ${{ github.token }
+          GH_REPO: ${{ github.repository }
+          GH_SHA: ${{ github.sha }
         shell: bash
         run: |
           set -euo pipefail
@@ -74,10 +74,10 @@ jobs:
 
       - name: Publish CORS-enabled updater asset
         env:
-          GH_TOKEN: ${ github.token }
-          GH_REPO: ${ github.repository }
-          GH_SHA: ${ github.sha }
-          RELEASE_TAG: ${ github.ref_name }
+          GH_TOKEN: ${{ github.token }
+          GH_REPO: ${{ github.repository }
+          GH_SHA: ${{ github.sha }
+          RELEASE_TAG: ${{ github.ref_name }
         shell: bash
         run: |
           set -euo pipefail
@@ -131,10 +131,10 @@ jobs:
 
       - name: Create GitHub Release
         env:
-          GH_TOKEN: ${ github.token }
-          GH_REPO: ${ github.repository }
-          RELEASE_TAG: ${ github.ref_name }
-          GH_SHA: ${ github.sha }
+          GH_TOKEN: ${{ github.token }
+          GH_REPO: ${{ github.repository }
+          RELEASE_TAG: ${{ github.ref_name }
+          GH_SHA: ${{ github.sha }
         run: |
           set -euo pipefail
           gh release create "$RELEASE_TAG" \
