@@ -93,7 +93,7 @@ replace_once(
     """NG_MENU(graphics_forget, "Forget Graphics Changes", "On: your changes on FGNG Graphics are forgotten, and the next game start has the game's own values there. Then Off again.", "", LIVE)""",
     """NG_MENU(graphics_forget, "Forget Graphics Changes", "On: your changes on FGNG Graphics are forgotten, and the next game start has the game's own values there. Then Off again.", "", LIVE)
 NG_SECTION(about, "About & Credits")
-NG_MENU(credits_info, "Project Credits", "Original FGNG project and LSFG4 backend by Swordpdf and bsk193. GTA VI multi-version profiles by jamesst20. Community integration, LSFG4 packaging and QA by Johnny Barroso.", "Community integration", LIVE)""",
+NG_MENU(credits_info, "Project Credits", "FGNG/LSFG4: Swordpdf and bsk193. GTA VI profiles: jamesst20. Integration and QA: Johnny Barroso.", "Community integration", LIVE)""",
 )
 
 
