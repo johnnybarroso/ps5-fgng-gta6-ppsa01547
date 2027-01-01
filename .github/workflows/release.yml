@@ -21,16 +21,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "Release tag must use SemVer, for example v1.1.0 or v1.1.0-rc.1." >&2
             exit 1
           fi
 
       - name: Download the tested LSFG4 integration build
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          GH_SHA: ${{ github.sha }}
+          GH_TOKEN: ${ github.token }
+          GH_REPO: ${ github.repository }
+          GH_SHA: ${ github.sha }
         shell: bash
         run: |
           set -euo pipefail
@@ -70,14 +70,14 @@ jobs:
           actual_sha="$(sha256sum dist/FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf | awk '{print $1}')"
           test -n "$expected_sha"
           test "$actual_sha" = "$expected_sha"
-          printf '%s  %s\\n' "$actual_sha" "FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf" > dist/SHA256SUMS.txt
+          printf '%s  %s\n' "$actual_sha" "FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf" > dist/SHA256SUMS.txt
 
       - name: Publish CORS-enabled updater asset
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          GH_SHA: ${{ github.sha }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${ github.token }
+          GH_REPO: ${ github.repository }
+          GH_SHA: ${ github.sha }
+          RELEASE_TAG: ${ github.ref_name }
         shell: bash
         run: |
           set -euo pipefail
@@ -118,7 +118,7 @@ jobs:
           cmp -s "$TMP/manifest.json" "$TMP/manifest.remote.json"
           for url in "$RAW_MANIFEST" "$RAW_BASE/$ELF?v=$RELEASE_TAG"; do
             curl -fsS -D "$TMP/headers" -o /dev/null -H 'Origin: https://example.com' "$url"
-            grep -qi '^access-control-allow-origin: \\*' "$TMP/headers"
+            grep -qi '^access-control-allow-origin: \*' "$TMP/headers"
           done
           git worktree remove --force "$TMP"
           rmdir "$TMP_ROOT"
@@ -131,19 +131,19 @@ jobs:
 
       - name: Create GitHub Release
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
-          GH_SHA: ${{ github.sha }}
+          GH_TOKEN: ${ github.token }
+          GH_REPO: ${ github.repository }
+          RELEASE_TAG: ${ github.ref_name }
+          GH_SHA: ${ github.sha }
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_TAG" \\
-            dist/FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf \\
-            dist/SHA256SUMS.txt \\
-            dist/BUILD-PROVENANCE.txt \\
-            dist/source-code.zip \\
-            dist/source-code.tar.gz \\
-            --title "FGNG GTA VI Multi-Version + LSFG4 — ${RELEASE_TAG}" \\
-            --notes-file RELEASE_NOTES.md \\
-            --target "$GH_SHA" \\
+          gh release create "$RELEASE_TAG" \
+            dist/FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf \
+            dist/SHA256SUMS.txt \
+            dist/BUILD-PROVENANCE.txt \
+            dist/source-code.zip \
+            dist/source-code.tar.gz \
+            --title "FGNG GTA VI Multi-Version + LSFG4 — ${RELEASE_TAG}" \
+            --notes-file RELEASE_NOTES.md \
+            --target "$GH_SHA" \
             --prerelease
