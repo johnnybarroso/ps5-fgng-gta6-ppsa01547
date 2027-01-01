@@ -97,7 +97,7 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           page = Path("web/index.html").read_text(encoding="utf-8")
-          marker = '<script>\\n"use strict";\\n(() => {'
+          marker = '<script>\n"use strict";\n(() => {'
           start = page.rfind(marker)
           end = page.find("</script>", start)
           if start < 0 or end < 0:
