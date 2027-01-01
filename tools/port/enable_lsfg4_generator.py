@@ -174,23 +174,28 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
+    '    "vi_dismember": (0x6D126853, ["Off", "25 %", "50 %", "100 %"]),',
+    '    "vi_dismember": (0x6D126853, ["Off", "25 %", "50 %", "100 %"]),\n    "credits_info": (0x40182176, ["Community integration"]),',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
     'NUMBER_ROWS = {"sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
     'NUMBER_ROWS = {"hud": (0, 2), "sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     '"the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles"',
-    '"the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles"',
+    '"the 49 rows: 18 Steppers with names, 5 numbers, the rest toggles"',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 66',
-    'len(set(r["list"] for r in plain if r["list"])) == 17 and len(set(used)) == len(used) == 64',
+    'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 65',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     '"one list per row, every option key once (66 options)"',
-    '"one list per row, every option key once (64 options)"',
+    '"one list per row, every option key once (65 options)"',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
@@ -200,27 +205,32 @@ replace_once(
 replace_once(
     "tests/host/gametab_gen_test.py",
     '"BORROW_ROWS: the eighteen named rows"',
-    '"BORROW_ROWS: the seventeen named rows"',
+    '"BORROW_ROWS: the eighteen named rows"',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     'consts["list_texts"] == 66',
-    'consts["list_texts"] == 64',
+    'consts["list_texts"] == 65',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     'len(m["table"]) - 66',
-    'len(m["table"]) - 64',
+    'len(m["table"]) - 65',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     '"build: the 66 option texts counted"',
-    '"build: the 64 option texts counted"',
+    '"build: the 65 option texts counted"',
 )
 replace_once(
     "tests/host/gametab_test.c",
     '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\n',
     '    { "generator", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "MOTION", "FSR3", "LOSSLESS" } },\n',
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    '    { "vi_dismember", 0x6d126853, 4, 1, { 0x3ee7fd18, 0x2c1d9043, 0xe15bd158, 0x3d5dfbcb }, { "Off", "25 %", "50 %", "100 %" } },\n',
+    '    { "vi_dismember", 0x6d126853, 4, 1, { 0x3ee7fd18, 0x2c1d9043, 0xe15bd158, 0x3d5dfbcb }, { "Off", "25 %", "50 %", "100 %" } },\n    { "credits_info", 0x40182176, 1, 1, { 0x2712dab2 }, { "Community integration" } },\n',
 )
 replace_once(    "tests/host/gametab_test.c",
     '    { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game\'s UI mark", "Always", "None" } },\n',
@@ -240,7 +250,7 @@ replace_once(
 replace_once(
     "tests/host/gametab_test.c",
     "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
-    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
+    "listed == STEPPERS && STEPPERS == 18 && added == 11 && in_block == 7 && options == 65",
 )
 replace_once(
     "tests/host/gametab_test.c",
@@ -277,7 +287,7 @@ test_src = test_path.read_text(encoding="utf-8")
 old = "0 of its 30 rows on"
 if test_src.count(old) != 2:
     raise SystemExit(f"tests/host/gametab_test.c: expected two menu-block row-count checks, found {test_src.count(old)}")
-test_path.write_text(test_src.replace(old, "0 of its 31 rows on"), encoding="utf-8")
+test_path.write_text(test_src.replace(old, "0 of its 32 rows on"), encoding="utf-8")
 replace_once(
     "tests/host/gametab_test.c",
     "game_menu=added: 18 rows in its own tab",
@@ -291,12 +301,17 @@ replace_once(
 replace_once(
     "tests/host/gametab_test.c",
     "game_menu_lists=18 rows show the game's Stepper with FGNG's names:",
-    "game_menu_lists=17 rows show the game's Stepper with FGNG's names:",
+    "game_menu_lists=18 rows show the game's Stepper with FGNG's names:",
 )
 replace_once(
     "tests/host/gametab_test.c",
     "game_menu_lists=12 rows show the game's Stepper with FGNG's names:",
     "game_menu_lists=11 rows show the game's Stepper with FGNG's names:",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    ', vi_dismember 0x6d126853\\n") &&',
+    ', vi_dismember 0x6d126853, credits_info 0x40182176\\n") &&',
 )
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
