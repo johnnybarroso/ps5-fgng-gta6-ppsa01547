@@ -6,6 +6,8 @@ on:
       - experiment/lsfg4-generator-selector
       - feat/web-updater-catalog
       - feat/fgng-in-game-i18n-credits
+    tags:
+      - "v*"
     paths:
       - ".github/workflows/build-elf.yml"
       - "tools/port/enable_lsfg4_generator.py"
@@ -81,12 +83,15 @@ jobs:
           python3 ../tools/port/enable_lsfg4_generator.py
           git diff --check
           git diff -- loader/patch.c tests/host/versions_test.c tests/host/motion_test.cpp switches/switches.def core/show.c core/pack.c tests/host/switch_test.c > ../integration-fixes.patch
-      - name: Inject catalog-driven updater into the FGNG web interface
+      - name: Inject GitHub-release updater into the FGNG web interface
         working-directory: source
+        env:
+          FGNG_COMMUNITY_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0-lsfg4' }}
         run: |
           set -euo pipefail
           python3 ../tools/port/inject_web_updater.py
           grep -q 'id="fgng-updater"' web/index.html
+          grep -q 'GitHub releases' web/index.html
           grep -q 'SHA-256 mismatch' web/index.html
           git diff --check
 
