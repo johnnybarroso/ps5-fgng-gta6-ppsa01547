@@ -122,7 +122,7 @@ jobs:
           cmp -s "$TMP/manifest.json" "$TMP/manifest.remote.json"
           for url in "$RAW_MANIFEST" "$RAW_BASE/$ELF?v=$RELEASE_TAG"; do
             curl -fsS -D "$TMP/headers" -o /dev/null -H 'Origin: https://example.com' "$url"
-            grep -qi '^access-control-allow-origin: \\*' "$TMP/headers"
+            grep -qi '^access-control-allow-origin: \*' "$TMP/headers"
           done
           git worktree remove --force "$TMP"
           rmdir "$TMP_ROOT"
