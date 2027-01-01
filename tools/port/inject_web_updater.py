@@ -60,6 +60,8 @@ js = r"""
   const PAYLOAD_ID = "fgng-gta6-multiversion-lsfg4";
   const RELEASES = "https://api.github.com/repos/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases?per_page=100";
   const ASSET_NAME = "FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf";
+  const RAW_BASE = "https://raw.githubusercontent.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/updates/";
+  const MANIFEST_URL = RAW_BASE + "manifest.json";
   const $u = (id) => document.getElementById(id);
   const status = $u("fgng-update-status"), check = $u("fgng-check"), download = $u("fgng-download");
   let candidate = null, checking = false, lastCheck = 0;
@@ -91,6 +93,18 @@ js = r"""
       else if (a.pre[i]!==b.pre[i]) return a.pre[i]>b.pre[i] ? 1 : -1;
     }
     return 0;
+  }
+  function validateManifest(m, release, rawBase, assetName) {
+    if (!m || m.version !== release.version || m.title_id !== "PPSA01547" ||
+        m.game_version !== "01.003.001" || m.filename !== assetName)
+      throw new Error("Update manifest does not match the supported GTA VI profile");
+    const digest=String(m.sha256 || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(digest) || digest !== release.checksum)
+      throw new Error("Update manifest SHA-256 does not match GitHub release metadata");
+    const expectedUrl=rawBase + assetName;
+    if (m.download_url !== expectedUrl)
+      throw new Error("Update manifest download URL is not the approved CORS-enabled asset");
+    return expectedUrl;
   }
   function hex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); }
   function sha256(input) {
@@ -147,14 +161,11 @@ js = r"""
         if (!release || release.draft || !release.tag_name || !Array.isArray(release.assets)) continue;
         const asset=release.assets.find(x=>x && x.name===ASSET_NAME);
         if (!asset) continue;
-        const url=asset.browser_download_url || "";
-        if (!/^https:\/\/github\.com\/johnnybarroso\/ps5-fgng-gta6-ppsa01547\/releases\/download\//.test(url))
-          throw new Error("Release asset URL is not an approved GitHub URL");
         const digest=String(asset.digest || "");
         const checksum=digest.replace(/^sha256:/i,"").toLowerCase();
         if (!/^[a-f0-9]{64}$/.test(checksum))
           throw new Error("Release "+release.tag_name+" has no valid GitHub SHA-256 asset digest");
-        match={version:release.tag_name,filename:asset.name,url,checksum,html_url:release.html_url};
+        match={version:release.tag_name,filename:asset.name,checksum,html_url:release.html_url};
         break;
       }
       if (!match) throw new Error("No release contains the compatible PPSA01547 01.003.001 ELF asset");
@@ -163,6 +174,9 @@ js = r"""
         say("FGNG is up to date ("+CURRENT+"). Latest compatible release: "+match.version+".","good");
         return;
       }
+      const mr=await fetch(MANIFEST_URL+"?v="+encodeURIComponent(match.version),{cache:"no-store",mode:"cors",credentials:"omit"});
+      if (!mr.ok) throw new Error("CORS-enabled update manifest request failed (HTTP "+mr.status+")");
+      match.url=validateManifest(await mr.json(),match,RAW_BASE,ASSET_NAME)+"?v="+encodeURIComponent(match.version);
       candidate=match;
       say("New compatible FGNG release available: "+match.version+". Review and download it when ready.","good");
       download.hidden=false;
