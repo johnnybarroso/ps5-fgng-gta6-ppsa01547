@@ -5,6 +5,9 @@ on:
       - experiment/lsfg4-ppsa01547-01.003.001
       - experiment/lsfg4-generator-selector
       - feat/web-updater-catalog
+      - feat/fgng-in-game-i18n-credits
+    tags:
+      - "v*"
     paths:
       - ".github/workflows/build-elf.yml"
       - "tools/port/enable_lsfg4_generator.py"
@@ -32,11 +35,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone --no-tags --branch lsfg4 https://github.com/Swordpdf/ps5-fgng.git source
+          # Pin the exact upstream pair used by the hardware-validated v1.0.0-lsfg4 build.
+          # Moving upstream branches can become incompatible; update these SHAs only after a fresh merge audit.
+          git init source
           cd source
+          git remote add origin https://github.com/Swordpdf/ps5-fgng.git
+          git fetch --no-tags origin 818e3108fc49ed38324f4fdb3623a7db08ff30a0
+          git checkout --detach FETCH_HEAD
           echo "LSFG4_HEAD=$(git rev-parse HEAD)" | tee ../upstream-refs.txt
           git remote add gta-profile https://github.com/jamesst20/ps5-fgng.git
-          git fetch --no-tags gta-profile refs/heads/restructure/version-folders
+          git fetch --no-tags gta-profile cad95ecb113215ffa2b85a3c89c3f9831b345535
           echo "GTA_PROFILE_HEAD=$(git rev-parse FETCH_HEAD)" | tee -a ../upstream-refs.txt
           git config user.name "GitHub Actions"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -75,26 +83,62 @@ jobs:
           python3 ../tools/port/enable_lsfg4_generator.py
           git diff --check
           git diff -- loader/patch.c tests/host/versions_test.c tests/host/motion_test.cpp switches/switches.def core/show.c core/pack.c tests/host/switch_test.c > ../integration-fixes.patch
-      - name: Inject catalog-driven updater into the FGNG web interface
+      - name: Inject GitHub-release updater into the FGNG web interface
         working-directory: source
+        env:
+          FGNG_COMMUNITY_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0-lsfg4' }}
         run: |
           set -euo pipefail
           python3 ../tools/port/inject_web_updater.py
           grep -q 'id="fgng-updater"' web/index.html
+          grep -q 'GitHub releases' web/index.html
           grep -q 'SHA-256 mismatch' web/index.html
           git diff --check
+          python3 - <<'PY'
+          from pathlib import Path
+          page = Path("web/index.html").read_text(encoding="utf-8")
+          start = page.rfind("<script>")
+          end = page.find("</script>", start)
+          if start < 0 or end < 0:
+              raise SystemExit("injected updater script not found")
+          script = page[start + len("<script>"):end]
+          Path("/tmp/fgng-updater.js").write_text(script, encoding="utf-8")
+          a = script.index("function versionParts(v) {")
+          b = script.index("function hex(bytes)", a)
+          c = script.index("function hex(bytes)", b)
+          d = script.index("async function checkUpdates(force)", c)
+          tests = script[a:b] + script[c:d] + """
+          const assert = require("node:assert/strict");
+          assert.equal(compareVersion("v1.0.0-lsfg4", "v1.0.0-lsfg4"), 0);
+          assert.equal(compareVersion("v1.0.1-lsfg4", "v1.0.0-lsfg4"), 1);
+          assert.equal(compareVersion("v1.1.0-beta.2", "v1.1.0-beta.1"), 1);
+          assert.equal(compareVersion("v1.1.0-rc.1", "v1.1.0-beta.9"), 1);
+          assert.equal(compareVersion("v1.1.0", "v1.1.0-rc.1"), 1);
+          assert.equal(compareVersion("v2.0.0", "v1.99.99"), 1);
+          const rawBase = "https://raw.githubusercontent.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/updates/";
+          const assetName = "FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf";
+          const digest = "a".repeat(64);
+          const manifest = {version:"v1.1.0",title_id:"PPSA01547",game_version:"01.003.001",filename:assetName,sha256:digest,download_url:rawBase+assetName};
+          const release = {version:"v1.1.0",checksum:digest};
+          assert.equal(validateManifest(manifest,release,rawBase,assetName),rawBase+assetName);
+          assert.throws(()=>validateManifest({...manifest,game_version:"01.002.001"},release,rawBase,assetName));
+          assert.throws(()=>validateManifest({...manifest,sha256:"b".repeat(64)},release,rawBase,assetName));
+          assert.equal(sha256(new TextEncoder().encode("abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+          console.log("Updater JavaScript, SemVer, manifest and SHA-256 tests passed.");
+          """
+          Path("/tmp/fgng-updater-tests.js").write_text(tests, encoding="utf-8")
+          PY
+          node --check /tmp/fgng-updater.js
+          node /tmp/fgng-updater-tests.js
+          curl -sS -D - -o /dev/null -H 'Origin: https://example.com' 'https://raw.githubusercontent.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/main/README.md' | grep -qi '^access-control-allow-origin: \*'
 
-      - name: Run complete host test suite (QA gate recorded, build continues)
+      - name: Run complete host test suite (mandatory QA gate)
         working-directory: source
-        continue-on-error: true
         shell: bash
         run: |
-          set +e
+          set -euo pipefail
           make -j1 test PY='python3 -I -X faulthandler' 2>&1 | tee ../host-tests.log
-          test_rc=${PIPESTATUS[0]}
-          echo "HOST_TEST_EXIT=$test_rc" >> "$GITHUB_ENV"
-          echo "Host test suite exit code: $test_rc" >> "$GITHUB_STEP_SUMMARY"
-          exit 0
+          echo "Host test suite: PASS" >> "$GITHUB_STEP_SUMMARY"
       - name: Install pinned PS5 payload SDK v0.50
         shell: bash
         run: |
@@ -118,9 +162,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The host suite already ran above and its failure is recorded. Mark only
-          # its failing generated-menu stamp old so `all` can compile the QA ELF.
-          make -o build/host/gametab_gen_test.ok -j2 all
+          # The mandatory host test suite passed above; build the release payload.
+          make -j2 all
           test -s build/release/ps5-fg-ng.elf
           file build/release/ps5-fg-ng.elf
           sha256sum build/release/ps5-fg-ng.elf | tee ../FGNG-LSFG4-SHA256SUMS.txt
@@ -134,7 +177,7 @@ jobs:
           cp host-tests.log dist/ 2>/dev/null || true
           {
             echo "LSFG4 integration QA build (not a release)"
-            echo "Host test suite exit code: ${HOST_TEST_EXIT:-not-recorded}"
+            echo "Host test suite: PASS (required build gate)"
             cat dist/upstream-refs.txt
             echo
             cat dist/FGNG-LSFG4-SHA256SUMS.txt

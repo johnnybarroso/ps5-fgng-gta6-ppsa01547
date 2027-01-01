@@ -2,7 +2,8 @@
 """Give LSFG4 its own Generator value without changing MOTION or FSR3.
 
 Run after the LSFG4 + GTA VI multi-version source merge. The web settings page and
-the in-game menu are both generated from switches/switches.def.
+the in-game menu are both generated from switches/switches.def. The Generator description
+also carries the compact contributor attribution shown in GTA VI.
 """
 from pathlib import Path
 import subprocess
@@ -24,7 +25,7 @@ replace_once(
 replace_once(
     "switches/switches.def",
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
-    """NG_MENU(generator, "Generator", "LSFG4 requires lsfg4.ngp from Lossless Scaling 4.0 in /data/ps5-fg-ng/.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "LSFG4 pack: /data/ps5-fg-ng/lsfg4.ngp. Credits: Swordpdf, bsk193, jamesst20, Johnny Eugenio.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
 replace_once(
     "switches/switches.def",
@@ -82,6 +83,9 @@ replace_once(
     "   generator, and Generator = FSR3 selects FSR3. The setting is live, so you can switch among all three while the\n"
     "   game runs. If the LOSSLESS pack is missing or cannot run, FGNG falls back to MOTION.\n",
 )
+
+
+
 # Give Generator the probed three-option list previously used by HUD. HUD
 # remains a named numeric row; all other in-game Stepper mappings stay unchanged.
 for version in ("01.002.001", "01.003.001"):
@@ -152,6 +156,7 @@ replace_once(
     '    "generator": (0x2DB6307E, ["MOTION", "FSR3"]),',
     '    "generator": (0x12CE3FA6, ["MOTION", "FSR3", "LOSSLESS"]),',
 )
+
 replace_once(
     "tests/host/gametab_gen_test.py",
     'NUMBER_ROWS = {"sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
@@ -202,6 +207,7 @@ replace_once(
     '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\n',
     '    { "generator", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "MOTION", "FSR3", "LOSSLESS" } },\n',
 )
+
 replace_once(    "tests/host/gametab_test.c",
     '    { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game\'s UI mark", "Always", "None" } },\n',
     "",
@@ -278,6 +284,10 @@ replace_once(
     "game_menu_lists=12 rows show the game's Stepper with FGNG's names:",
     "game_menu_lists=11 rows show the game's Stepper with FGNG's names:",
 )
+
+
+# The LSFG4 upstream used generator=2
+
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
 # must move to v6 and preserve generator=2 rather than rewriting the player's choice.
@@ -474,6 +484,11 @@ new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces i
 """
 src = src[:a] + new_test + src[b:]
 p.write_text(src, encoding="utf-8")
+# Regenerate the switch reference from the final table, then correct its legacy migration note below.
+subprocess.run(
+    [sys.executable, "tools/gen_switches.py", "docs", "switches/switches.def", "docs/SWITCHES.md"],
+    check=True,
+)
 tick = chr(96)
 replace_once(
     "docs/SWITCHES.md",

@@ -5,9 +5,14 @@ The updater only downloads and verifies a compatible ELF. Upload/reload remains 
 explicit user action in Payload Manager; this script does not invent a console API.
 """
 from pathlib import Path
+import os
+import re
 import sys
 
 HTML = Path("web/index.html")
+CURRENT_VERSION = os.environ.get("FGNG_COMMUNITY_VERSION", "v1.0.0-lsfg4").strip()
+if not re.fullmatch(r"v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", CURRENT_VERSION):
+    raise SystemExit(f"invalid FGNG_COMMUNITY_VERSION: {CURRENT_VERSION!r}")
 if not HTML.is_file():
     raise SystemExit("web/index.html not found; run from the upstream FGNG source root")
 
@@ -35,7 +40,7 @@ panel = r"""
     <h2>FGNG updater</h2>
     <div class="card">
       <div class="update-meta">
-        <div><small>Installed community build</small><b id="fgng-installed">v1.0.0-lsfg4</b></div>
+        <div><small>Installed community build</small><b id="fgng-installed">__FGNG_CURRENT_VERSION__</b></div>
         <div><small>Compatible game profile</small><b>PPSA01547 · 01.003.001</b></div>
       </div>
       <p class="update-status" id="fgng-update-status" role="status" aria-live="polite">Checking for updates…</p>
@@ -43,7 +48,7 @@ panel = r"""
         <button class="act" id="fgng-check" type="button">Check for updates</button>
         <button class="act" id="fgng-download" type="button" hidden>Download update</button>
       </div>
-      <p class="update-note">The updater downloads the ELF and verifies its SHA-256 checksum. It does not upload or load payloads. Before replacing your current ELF, keep a backup. After downloading, upload the new ELF in Payload Manager, reload the FGNG payload, and restart GTA VI. Only use this build with the game profile shown above.</p>
+      <p class="update-note">Automatic checks run when this page opens, when you return to it, and hourly while it stays open. No background polling runs after this page is closed. The updater downloads the ELF and verifies its SHA-256 checksum. It does not upload or load payloads. Before replacing your current ELF, keep a backup. After downloading, upload the new ELF in Payload Manager, reload the FGNG payload, and restart GTA VI. Only use this build with the game profile shown above.</p>
     </div>
   </section>
 """
@@ -51,26 +56,55 @@ js = r"""
 <script>
 "use strict";
 (() => {
-  const CURRENT = "v1.0.0-lsfg4";
+  const CURRENT = "__FGNG_CURRENT_VERSION__";
   const PAYLOAD_ID = "fgng-gta6-multiversion-lsfg4";
-  const CATALOG = "https://raw.githubusercontent.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/main/payloads.json";
+  const RELEASES = "https://api.github.com/repos/johnnybarroso/ps5-fgng-gta6-ppsa01547/releases?per_page=100";
+  const ASSET_NAME = "FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf";
+  const RAW_BASE = "https://raw.githubusercontent.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/updates/";
+  const MANIFEST_URL = RAW_BASE + "manifest.json";
   const $u = (id) => document.getElementById(id);
   const status = $u("fgng-update-status"), check = $u("fgng-check"), download = $u("fgng-download");
-  let candidate = null, checking = false;
+  let candidate = null, checking = false, lastCheck = 0;
 
   function say(message, kind) {
     status.textContent = message;
     status.className = "update-status" + (kind ? " " + kind : "");
   }
   function versionParts(v) {
-    const m = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(String(v || ""));
-    return m ? m.slice(1).map(Number) : null;
+    const m = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(v || ""));
+    if (!m) return null;
+    return { core:m.slice(1,4).map(Number), pre:m[4] ? m[4].split(".") : null };
   }
-  function newer(remote, local) {
-    const a = versionParts(remote), b = versionParts(local);
-    if (!a || !b) return remote !== local;
-    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
-    return false;
+  function compareVersion(left, right) {
+    const a=versionParts(left), b=versionParts(right);
+    if (!a || !b) throw new Error("Unsupported release version format");
+    for (let i=0;i<3;i++) if (a.core[i]!==b.core[i]) return a.core[i]>b.core[i] ? 1 : -1;
+    if (!a.pre && !b.pre) return 0;
+    if (!a.pre) return 1;
+    if (!b.pre) return -1;
+    for (let i=0;i<Math.max(a.pre.length,b.pre.length);i++) {
+      if (a.pre[i]===undefined) return -1;
+      if (b.pre[i]===undefined) return 1;
+      const an=/^\d+$/.test(a.pre[i]), bn=/^\d+$/.test(b.pre[i]);
+      if (an && bn) {
+        const x=Number(a.pre[i]), y=Number(b.pre[i]);
+        if (x!==y) return x>y ? 1 : -1;
+      } else if (an!==bn) return an ? -1 : 1;
+      else if (a.pre[i]!==b.pre[i]) return a.pre[i]>b.pre[i] ? 1 : -1;
+    }
+    return 0;
+  }
+  function validateManifest(m, release, rawBase, assetName) {
+    if (!m || m.version !== release.version || m.title_id !== "PPSA01547" ||
+        m.game_version !== "01.003.001" || m.filename !== assetName)
+      throw new Error("Update manifest does not match the supported GTA VI profile");
+    const digest=String(m.sha256 || "").toLowerCase();
+    if (!/^[a-f0-9]{64}$/.test(digest) || digest !== release.checksum)
+      throw new Error("Update manifest SHA-256 does not match GitHub release metadata");
+    const expectedUrl=rawBase + assetName;
+    if (m.download_url !== expectedUrl)
+      throw new Error("Update manifest download URL is not the approved CORS-enabled asset");
+    return expectedUrl;
   }
   function hex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); }
   function sha256(input) {
@@ -111,26 +145,41 @@ js = r"""
     h.forEach((v,i)=>od.setUint32(i*4,v,false));
     return hex(out);
   }
-  async function checkUpdates() {
+  async function checkUpdates(force) {
     if (checking) return;
+    const now=Date.now();
+    if (!force && now-lastCheck < 5*60*1000) return;
     checking=true; check.disabled=true; download.hidden=true; candidate=null;
-    say("Checking the official community catalog…");
+    say("Checking GitHub releases for a compatible FGNG build…");
     try {
-      const r=await fetch(CATALOG,{cache:"no-store",mode:"cors",credentials:"omit"});
-      if (!r.ok) throw new Error("Catalog request failed (HTTP "+r.status+")");
-      const catalog=await r.json();
-      if (!catalog || !Array.isArray(catalog.payloads)) throw new Error("Invalid payload catalog");
-      const p=catalog.payloads.find(x=>x && x.id===PAYLOAD_ID);
-      if (!p) throw new Error("No catalog entry for this FGNG build");
-      if (p.title_id!=="PPSA01547" || p.game_version!=="01.003.001")
-        throw new Error("Catalog compatibility does not match PPSA01547 01.003.001");
-      if (!/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//.test(p.url || ""))
-        throw new Error("Payload URL is not an approved GitHub release URL");
-      if (!/^[a-f0-9]{64}$/i.test(p.checksum || "")) throw new Error("Catalog SHA-256 is missing or invalid");
-      if (!p.version || !p.filename) throw new Error("Catalog entry is incomplete");
-      if (!newer(p.version,CURRENT)) { say("FGNG is up to date ("+CURRENT+").","good"); return; }
-      candidate=p;
-      say("New FGNG version available: "+p.version+". Do you want to download it now?","good");
+      const r=await fetch(RELEASES,{cache:"no-store",mode:"cors",credentials:"omit",headers:{Accept:"application/vnd.github+json"}});
+      if (!r.ok) throw new Error("GitHub releases request failed (HTTP "+r.status+")");
+      const releases=await r.json();
+      if (!Array.isArray(releases)) throw new Error("Invalid GitHub releases response");
+      let match=null;
+      for (const release of releases) {
+        if (!release || release.draft || !release.tag_name || !versionParts(release.tag_name) || !Array.isArray(release.assets)) continue;
+        const asset=release.assets.find(x=>x && x.name===ASSET_NAME);
+        if (!asset) continue;
+        const candidate={version:release.tag_name,filename:asset.name,digest:String(asset.digest || ""),html_url:release.html_url};
+        if (!match || compareVersion(candidate.version,match.version)>0) match=candidate;
+      }
+      if (!match) throw new Error("No release contains the compatible PPSA01547 01.003.001 ELF asset");
+      const checksum=match.digest.replace(/^sha256:/i,"").toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(checksum))
+        throw new Error("Latest compatible release "+match.version+" has no valid GitHub SHA-256 asset digest");
+      match.checksum=checksum;
+      delete match.digest;
+      lastCheck=now;
+      if (compareVersion(match.version,CURRENT)<=0) {
+        say("FGNG is up to date ("+CURRENT+"). Latest compatible release: "+match.version+".","good");
+        return;
+      }
+      const mr=await fetch(MANIFEST_URL+"?v="+encodeURIComponent(match.version),{cache:"no-store",mode:"cors",credentials:"omit"});
+      if (!mr.ok) throw new Error("CORS-enabled update manifest request failed (HTTP "+mr.status+")");
+      match.url=validateManifest(await mr.json(),match,RAW_BASE,ASSET_NAME)+"?v="+encodeURIComponent(match.version);
+      candidate=match;
+      say("New compatible FGNG release available: "+match.version+". Review and download it when ready.","good");
       download.hidden=false;
     } catch(e) { say("Update check failed: "+(e.message || e), "bad"); }
     finally { checking=false; check.disabled=false; }
@@ -160,16 +209,18 @@ js = r"""
     } catch(e) { say("Update download failed: "+(e.message || e), "bad"); }
     finally { download.disabled=false; check.disabled=false; }
   }
-  check.addEventListener("click",checkUpdates);
+  check.addEventListener("click",()=>checkUpdates(true));
   download.addEventListener("click",downloadUpdate);
-  checkUpdates();
-  setInterval(checkUpdates,6*60*60*1000);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden) checkUpdates();});
+  checkUpdates(false);
+  setInterval(()=>checkUpdates(false),60*60*1000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden) checkUpdates(false);});
 })();
 </script>
 """
 src = src.replace("</style>", css + "\n</style>", 1)
+panel = panel.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
 src = src.replace('<footer id="foot"></footer>', panel + '\n<footer id="foot"></footer>', 1)
+js = js.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
 src = src.replace("</body>", js + "\n</body>", 1)
 HTML.write_text(src, encoding="utf-8")
-print("Injected FGNG updater panel and browser-side SHA-256 verification.")
+print(f"Injected FGNG updater for {CURRENT_VERSION}, with automatic hourly GitHub release checks and SHA-256 verification.")

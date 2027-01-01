@@ -2,11 +2,8 @@ name: Publish GTA VI LSFG4 community release
 
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,25 +11,54 @@ permissions:
 
 jobs:
   release:
-    # A normal main update does not publish. The release commit must include
-    # [publish-release], or a v* tag / manual dispatch must start this workflow.
-    if: >-
-      ${{ github.event_name != 'push' ||
-          github.ref_type == 'tag' ||
-          contains(github.event.head_commit.message, '[publish-release]') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Release tag must use SemVer, for example v1.1.0 or v1.1.0-rc.1." >&2
+            exit 1
+          fi
+
       - name: Download the tested LSFG4 integration build
-        uses: actions/download-artifact@v4
-        with:
-          name: FGNG-GTA6-PPSA01547-01.003.001-LSFG4
-          path: dist
-          repository: ${{ github.repository }}
-          run-id: 51459203802
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GH_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          build_run=""
+          for attempt in $(seq 1 120); do
+            runs="$(gh api "repos/${GH_REPO}/actions/workflows/build-elf.yml/runs?event=push&per_page=50")"
+            record="$(printf '%s' "$runs" | jq -r --arg sha "$GH_SHA" '
+              [.workflow_runs[] | select(.head_sha == $sha)]
+              | sort_by(.run_started_at) | last
+              | if . == null then empty else [.id, .status, (.conclusion // "")] | @tsv end
+            ')"
+            if [[ -n "$record" ]]; then
+              read -r run_id run_status run_result <<< "$record"
+              if [[ "$run_status" == "completed" ]]; then
+                if [[ "$run_result" != "success" ]]; then
+                  echo "The matching ELF build run $run_id finished with $run_result." >&2
+                  exit 1
+                fi
+                build_run="$run_id"
+                break
+              fi
+            fi
+            echo "Waiting for the matching ELF build for tag ${GITHUB_REF_NAME} (attempt $attempt/120)…"
+            sleep 30
+          done
+          test -n "$build_run"
+          gh run download "$build_run" --name FGNG-GTA6-PPSA01547-01.003.001-LSFG4 --dir dist
 
       - name: Verify release payload
         shell: bash
@@ -46,6 +72,57 @@ jobs:
           test "$actual_sha" = "$expected_sha"
           printf '%s  %s\n' "$actual_sha" "FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf" > dist/SHA256SUMS.txt
 
+      - name: Publish CORS-enabled updater asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GH_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ELF="FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf"
+          SHA="$(sha256sum "dist/$ELF" | awk '{print $1}')"
+          TMP_ROOT="$(mktemp -d)"
+          TMP="$TMP_ROOT/tree"
+          git worktree add --detach "$TMP" "$GH_SHA"
+          git -C "$TMP" checkout --orphan "publish-updates-${GITHUB_RUN_ID}"
+          git -C "$TMP" rm -rf .
+          cp "$GITHUB_WORKSPACE/dist/$ELF" "$TMP/$ELF"
+          python3 - "$RELEASE_TAG" "$SHA" "$ELF" "$GH_REPO" "$TMP/manifest.json" <<'PY'
+          import json, sys
+          tag, digest, filename, repo, path = sys.argv[1:]
+          manifest = {
+              "version": tag,
+              "title_id": "PPSA01547",
+              "game_version": "01.003.001",
+              "filename": filename,
+              "sha256": digest,
+              "download_url": f"https://raw.githubusercontent.com/{repo}/updates/{filename}",
+          }
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2)
+              f.write(chr(10))
+          PY
+          git -C "$TMP" add "$ELF" manifest.json
+          git -C "$TMP" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish updater asset for $RELEASE_TAG"
+          git -C "$TMP" push --force origin HEAD:refs/heads/updates
+          RAW_BASE="https://raw.githubusercontent.com/$GH_REPO/updates"
+          RAW_MANIFEST="$RAW_BASE/manifest.json?v=$RELEASE_TAG"
+          for attempt in {1..12}; do
+            if curl -fsS "$RAW_MANIFEST" -o "$TMP/manifest.remote.json" && cmp -s "$TMP/manifest.json" "$TMP/manifest.remote.json"; then
+              break
+            fi
+            sleep 5
+          done
+          cmp -s "$TMP/manifest.json" "$TMP/manifest.remote.json"
+          for url in "$RAW_MANIFEST" "$RAW_BASE/$ELF?v=$RELEASE_TAG"; do
+            curl -fsS -D "$TMP/headers" -o /dev/null -H 'Origin: https://example.com' "$url"
+            grep -qi '^access-control-allow-origin: \*' "$TMP/headers"
+          done
+          git worktree remove --force "$TMP"
+          rmdir "$TMP_ROOT"
+
       - name: Package source archives
         run: |
           set -euo pipefail
@@ -56,7 +133,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0-lsfg4' }}
+          RELEASE_TAG: ${{ github.ref_name }}
           GH_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
