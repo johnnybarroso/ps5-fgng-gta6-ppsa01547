@@ -40,7 +40,7 @@ panel = r"""
     <h2>FGNG updater</h2>
     <div class="card">
       <div class="update-meta">
-        <div><small>Installed community build</small><b id="fgng-installed">v1.0.0-lsfg4</b></div>
+        <div><small>Installed community build</small><b id="fgng-installed">__FGNG_CURRENT_VERSION__</b></div>
         <div><small>Compatible game profile</small><b>PPSA01547 · 01.003.001</b></div>
       </div>
       <p class="update-status" id="fgng-update-status" role="status" aria-live="polite">Checking for updates…</p>
@@ -197,14 +197,15 @@ js = r"""
   check.addEventListener("click",()=>checkUpdates(true));
   download.addEventListener("click",downloadUpdate);
   checkUpdates(false);
-  setInterval(()=>checkUpdates(false),6*60*60*1000);
+  setInterval(()=>checkUpdates(false),60*60*1000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden) checkUpdates(false);});
 })();
 </script>
 """
 src = src.replace("</style>", css + "\n</style>", 1)
 src = src.replace('<footer id="foot"></footer>', panel + '\n<footer id="foot"></footer>', 1)
+panel = panel.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
 js = js.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
 src = src.replace("</body>", js + "\n</body>", 1)
 HTML.write_text(src, encoding="utf-8")
-print("Injected FGNG updater panel and browser-side SHA-256 verification.")
+print(f"Injected FGNG updater for {CURRENT_VERSION}, with automatic hourly GitHub release checks and SHA-256 verification.")
