@@ -64,7 +64,7 @@ js = r"""
     status.className = "update-status" + (kind ? " " + kind : "");
   }
   function versionParts(v) {
-    const m = /^v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$/.exec(String(v || ""));
+    const m = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(String(v || ""));
     if (!m) return null;
     return { core:m.slice(1,4).map(Number), pre:m[4] ? m[4].split(".") : null };
   }
@@ -78,7 +78,7 @@ js = r"""
     for (let i=0;i<Math.max(a.pre.length,b.pre.length);i++) {
       if (a.pre[i]===undefined) return -1;
       if (b.pre[i]===undefined) return 1;
-      const an=/^\\d+$/.test(a.pre[i]), bn=/^\\d+$/.test(b.pre[i]);
+      const an=/^\d+$/.test(a.pre[i]), bn=/^\d+$/.test(b.pre[i]);
       if (an && bn) {
         const x=Number(a.pre[i]), y=Number(b.pre[i]);
         if (x!==y) return x>y ? 1 : -1;
@@ -143,7 +143,7 @@ js = r"""
         const asset=release.assets.find(x=>x && x.name===ASSET_NAME);
         if (!asset) continue;
         const url=asset.browser_download_url || "";
-        if (!/^https:\\/\\/github\\.com\\/johnnybarroso\\/ps5-fgng-gta6-ppsa01547\\/releases\\/download\\//.test(url))
+        if (!/^https:\/\/github\.com\/johnnybarroso\/ps5-fgng-gta6-ppsa01547\/releases\/download\//.test(url))
           throw new Error("Release asset URL is not an approved GitHub URL");
         const digest=String(asset.digest || "");
         const checksum=digest.replace(/^sha256:/i,"").toLowerCase();
