@@ -130,7 +130,7 @@ jobs:
           PY
           node --check /tmp/fgng-updater.js
           node /tmp/fgng-updater-tests.js
-          curl -sSI -H 'Origin: https://example.com' 'https://raw.githubusercontent.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/main/README.md' | grep -qi '^access-control-allow-origin: \*'
+          curl -sS -D - -o /dev/null -H 'Origin: https://example.com' 'https://raw.githubusercontent.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/main/README.md' | grep -qi '^access-control-allow-origin: \*'
 
       - name: Run complete host test suite (mandatory QA gate)
         working-directory: source
