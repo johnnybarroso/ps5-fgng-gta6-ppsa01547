@@ -11,7 +11,7 @@ import sys
 
 HTML = Path("web/index.html")
 CURRENT_VERSION = os.environ.get("FGNG_COMMUNITY_VERSION", "v1.0.0-lsfg4").strip()
-if not re.fullmatch(r"v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?", CURRENT_VERSION):
+if not re.fullmatch(r"v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", CURRENT_VERSION):
     raise SystemExit(f"invalid FGNG_COMMUNITY_VERSION: {CURRENT_VERSION!r}")
 if not HTML.is_file():
     raise SystemExit("web/index.html not found; run from the upstream FGNG source root")
@@ -204,8 +204,7 @@ js = r"""
 """
 src = src.replace("</style>", css + "\n</style>", 1)
 src = src.replace('<footer id="foot"></footer>', panel + '\n<footer id="foot"></footer>', 1)
-src = src.replace("</body>", js + "\n</body>", 1)
 js = js.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
-src = src.replace("</body>", js + "\\n</body>", 1)
+src = src.replace("</body>", js + "\n</body>", 1)
 HTML.write_text(src, encoding="utf-8")
 print("Injected FGNG updater panel and browser-side SHA-256 verification.")
