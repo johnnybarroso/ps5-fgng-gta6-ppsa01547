@@ -87,7 +87,8 @@ jobs:
           set -euo pipefail
           ELF="FGNG-GTA6-PPSA01547-01.003.001-LSFG4.elf"
           SHA="$(sha256sum "dist/$ELF" | awk '{print $1}')"
-          TMP="$(mktemp -d)"
+          TMP_ROOT="$(mktemp -d)"
+          TMP="$TMP_ROOT/tree"
           git worktree add --detach "$TMP" "$GH_SHA"
           git -C "$TMP" checkout --orphan "publish-updates-${GITHUB_RUN_ID}"
           git -C "$TMP" rm -rf .
@@ -111,6 +112,7 @@ jobs:
           git -C "$TMP" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish updater asset for $RELEASE_TAG"
           git -C "$TMP" push --force origin HEAD:refs/heads/updates
           git worktree remove --force "$TMP"
+          rmdir "$TMP_ROOT"
 
       - name: Package source archives
         run: |
