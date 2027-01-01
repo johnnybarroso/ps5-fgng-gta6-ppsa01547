@@ -44,7 +44,7 @@ The web settings interface also identifies the LSFG4 pack requirement and its ex
 
 The FGNG web settings page checks the repository's GitHub Releases automatically when it opens, when it returns to the foreground, and once per hour while it remains open. It looks for the exact ELF asset for GTA VI `PPSA01547 01.003.001`, compares the release tag with the version embedded in the installed build, and verifies the downloaded file against GitHub's SHA-256 asset digest before saving it.
 
-The updater **does not install or replace the payload automatically**. After a verified download, back up the current ELF, install the downloaded file through Payload Manager, reload FGNG, and restart GTA VI. If the web settings page is closed or the console is offline, no background polling occurs.
+The release workflow mirrors the verified ELF and a profile/checksum manifest to the public `updates` branch. The browser downloads from `raw.githubusercontent.com` (rather than the GitHub release-asset redirect), then checks the file against both the manifest and GitHub's release digest. The updater **does not install or replace the payload automatically**. After a verified download, back up the current ELF, install the downloaded file through Payload Manager, reload FGNG, and restart GTA VI. If the web settings page is closed or the console is offline, no background polling occurs.
 
 ## Supported GTA VI profiles
 
