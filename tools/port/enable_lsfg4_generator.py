@@ -320,6 +320,11 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_test.c",
+    "render 0x3726cccf, fps_counter 0x946b57e2; 6 more in NG's menu block",
+    "render 0x3726cccf, fps_counter 0x946b57e2; 7 more in NG's menu block",
+)
+replace_once(
+    "tests/host/gametab_test.c",
     ', vi_dismember 0x6d126853\\n") &&',
     ', vi_dismember 0x6d126853, credits_info 0x40182176\\n") &&',
 )
