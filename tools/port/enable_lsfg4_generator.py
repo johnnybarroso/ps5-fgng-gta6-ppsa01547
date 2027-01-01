@@ -183,7 +183,7 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
-    '"BORROW_ROWS: the seventeen named rows"',
+    '"BORROW_ROWS: the eighteen named rows"',
     '"BORROW_ROWS: the seventeen named rows"',
 )
 replace_once(
@@ -275,7 +275,7 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_test.c",
-    "game_menu_lists=17 rows show the game's Stepper with FGNG's names:",
+    "game_menu_lists=18 rows show the game's Stepper with FGNG's names:",
     "game_menu_lists=17 rows show the game's Stepper with FGNG's names:",
 )
 replace_once(
@@ -283,11 +283,9 @@ replace_once(
     "game_menu_lists=12 rows show the game's Stepper with FGNG's names:",
     "game_menu_lists=11 rows show the game's Stepper with FGNG's names:",
 )
-replace_once(
-    "tests/host/gametab_test.c",
-    "render 0x3726cccf, fps_counter 0x946b57e2; 6 more in NG's menu block",
-    "render 0x3726cccf, fps_counter 0x946b57e2; 6 more in NG's menu block",
-)
+
+
+# The LSFG4 upstream used generator=2
 
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
