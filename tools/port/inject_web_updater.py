@@ -48,7 +48,7 @@ panel = r"""
         <button class="act" id="fgng-check" type="button">Check for updates</button>
         <button class="act" id="fgng-download" type="button" hidden>Download update</button>
       </div>
-      <p class="update-note">The updater downloads the ELF and verifies its SHA-256 checksum. It does not upload or load payloads. Before replacing your current ELF, keep a backup. After downloading, upload the new ELF in Payload Manager, reload the FGNG payload, and restart GTA VI. Only use this build with the game profile shown above.</p>
+      <p class="update-note">Automatic checks run when this page opens, when you return to it, and hourly while it stays open. No background polling runs after this page is closed. The updater downloads the ELF and verifies its SHA-256 checksum. It does not upload or load payloads. Before replacing your current ELF, keep a backup. After downloading, upload the new ELF in Payload Manager, reload the FGNG payload, and restart GTA VI. Only use this build with the game profile shown above.</p>
     </div>
   </section>
 """
