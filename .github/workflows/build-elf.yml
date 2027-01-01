@@ -33,11 +33,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git clone --no-tags --branch lsfg4 https://github.com/Swordpdf/ps5-fgng.git source
+          # Pin the exact upstream pair used by the hardware-validated v1.0.0-lsfg4 build.
+          # Moving upstream branches can become incompatible; update these SHAs only after a fresh merge audit.
+          git init source
           cd source
+          git remote add origin https://github.com/Swordpdf/ps5-fgng.git
+          git fetch --no-tags origin 818e3108fc49ed38324f4fdb3623a7db08ff30a0
+          git checkout --detach FETCH_HEAD
           echo "LSFG4_HEAD=$(git rev-parse HEAD)" | tee ../upstream-refs.txt
           git remote add gta-profile https://github.com/jamesst20/ps5-fgng.git
-          git fetch --no-tags gta-profile refs/heads/restructure/version-folders
+          git fetch --no-tags gta-profile cad95ecb113215ffa2b85a3c89c3f9831b345535
           echo "GTA_PROFILE_HEAD=$(git rev-parse FETCH_HEAD)" | tee -a ../upstream-refs.txt
           git config user.name "GitHub Actions"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
