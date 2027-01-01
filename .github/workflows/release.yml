@@ -105,7 +105,7 @@ jobs:
           }
           with open(path, "w", encoding="utf-8") as f:
               json.dump(manifest, f, indent=2)
-              f.write("\\n")
+              f.write(chr(10))
           PY
           git -C "$TMP" add "$ELF" manifest.json
           git -C "$TMP" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish updater asset for $RELEASE_TAG"
