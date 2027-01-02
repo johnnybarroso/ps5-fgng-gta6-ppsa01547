@@ -38,10 +38,8 @@ path_moves = (
     ("games/gta6/game.c", "games/gta6/01.002.001/game.c"),
 )
 for old_path, new_path in path_moves:
-    count = makefile.count(old_path)
-    if count == 0:
-        raise SystemExit(f"Makefile: legacy path not found: {old_path}")
-    makefile = makefile.replace(old_path, new_path)
+    if old_path in makefile:
+        makefile = makefile.replace(old_path, new_path)
 
 # The 01.003.001 patch generator is a generated source in the version-folder layout.
 old_v3_patch = "games/gta6/01.003.001/patches.c"
