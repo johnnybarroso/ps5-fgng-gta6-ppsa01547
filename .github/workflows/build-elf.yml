@@ -175,8 +175,6 @@ jobs:
               _write_key(name, private_key)
               _write_certificate(name, cert)
           '''
-          if "cryptography" not in __import__("importlib").util.find_spec("cryptography").name:
-              raise SystemExit("Python cryptography dependency is unavailable")
           test_path.write_text(test_source[:start] + portable_cert_helpers + test_source[end:])
           PY
           python3 ../tools/port/enable_lsfg4_generator.py
