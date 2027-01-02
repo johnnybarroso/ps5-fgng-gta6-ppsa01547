@@ -228,8 +228,16 @@ if old_build in inject:
 elif "v->title_id" in inject or "game->title_id" in inject:
     raise SystemExit("loader/inject.c: build selector still compares legacy title_id fields")
 
-if "title_more" in inject or "ng_games[g]->title_id" in inject or "v->title_id" in inject:
-    raise SystemExit("loader/inject.c: legacy title fields remain after migration")
+# The legacy primary title field was also used in LSFG4's diagnostic text.
+inject = inject.replace("ng_games[g]->title_id", "ng_games[g]->name")
+inject = re.sub(
+    r'if \\(strcmp\\(v->title_id, game->title_id\\) \\|\\|',
+    "if (!ng_game_has_title(v, found_title) ||",
+    inject,
+)
+legacy_refs = re.findall(r'->title_(?:id|more)\\b', inject)
+if legacy_refs:
+    raise SystemExit(f"loader/inject.c: {len(legacy_refs)} legacy title field access(es) remain")
 inject_path.write_text(inject, encoding="utf-8")
 
 # Normalize each profile by its own .version field. The LSFG4 source file can retain both
