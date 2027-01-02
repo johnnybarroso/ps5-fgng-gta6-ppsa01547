@@ -430,8 +430,8 @@ replace_once(
 )
 replace_once(
     "web/index.html",
-    "  const used = new Set();\\n  T.sections.forEach((sec) => {",
-    "  const used = new Set();\\n  nav($(\\"s-credits\\"), \\"Credits\\");\\n  T.sections.forEach((sec) => {",
+    "  const used = new Set();\n  T.sections.forEach((sec) => {",
+    "  const used = new Set();\n  nav($(\"s-credits\"), \"Credits\");\n  T.sections.forEach((sec) => {",
 )
 
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
