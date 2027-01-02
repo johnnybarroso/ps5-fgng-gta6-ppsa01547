@@ -87,8 +87,8 @@ jobs:
           # test certificates with cryptography instead of weakening date assertions.
           test_path = Path("tests/host/send_tls_test.py")
           test_source = test_path.read_text()
-          start = test_source.index("def authority(name):\\n")
-          end = test_source.index("\\n\\nclass Server:", start)
+          start = test_source.index("def authority(name):\n")
+          end = test_source.index("\n\nclass Server:", start)
           portable_cert_helpers = r'''
           from datetime import datetime
           from cryptography import x509
