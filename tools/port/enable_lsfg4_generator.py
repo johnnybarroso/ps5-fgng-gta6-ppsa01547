@@ -580,7 +580,7 @@ patch_test = patch_text_once(
     "extern const struct ng_patch_set ng_patch_set_gta6;",
     "tests/host/patch_test.c patch-set declarations",
 )
-patch_test = patch_test.replace("extern const struct ng_game ng_game_gta6_1003;\\n", "")
+patch_test = patch_test.replace("extern const struct ng_game ng_game_gta6_1003;\n", "")
 v3_test_start = patch_test.find("    /* 01.003.001: its table has every patch of 01.002.001's under the same ID")
 if v3_test_start < 0:
     raise SystemExit("tests/host/patch_test.c: old V3 patch-table test block not found")
