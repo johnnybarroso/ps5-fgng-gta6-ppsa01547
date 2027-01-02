@@ -587,7 +587,8 @@ v3_test_end = patch_test.find("\n}\n", v3_test_start)
 if v3_test_end < 0:
     raise SystemExit("tests/host/patch_test.c: end of V3 patch-table test block not found")
 patch_test = patch_test[:v3_test_start] + patch_test[v3_test_end:]
-v3_code_start = patch_test.find("#if defined(__x86_64__)\n/* --- 01.003.001 ultrawide 21:9, 32:9 and 5K2K")
+v3_comment = patch_test.find("01.003.001 ultrawide 21:9, 32:9 and 5K2K")
+v3_code_start = patch_test.rfind("#if defined(__x86_64__)", 0, v3_comment) if v3_comment >= 0 else -1
 v3_code_end = patch_test.find("/* --- the field of view (fov-110", v3_code_start)
 if v3_code_start < 0 or v3_code_end < 0 or v3_code_end <= v3_code_start:
     raise SystemExit("tests/host/patch_test.c: V3 VI-Patch execution tests are not in the expected section")
