@@ -327,7 +327,7 @@ for folder_version, allowed_versions in allowed_versions_by_folder.items():
         raise SystemExit(f"{profile}: missing required profile version {required_version}")
     for block_start, block_end, block in reversed(updates):
         source = source[:block_start] + block + source[block_end:]
-    source = source.rstrip() + "\\n"
+    source = source.rstrip() + "\n"
     profile.write_text(source, encoding="utf-8")
     written_versions = re.findall(r'(?m)^[ \t]*\.version[ \t]*=[ \t]*"([^"]+)"[ \t]*,', source)
     if written_versions != [folder_version]:
