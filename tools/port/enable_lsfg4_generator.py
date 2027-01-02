@@ -108,10 +108,19 @@ version_target = "$(BUILD)/host/versions_test.ok"
 version_rule_anchor = "# FGNG's rows in the game's Settings menu: the loader side against a stand-in game"
 version_rule_marker = "$(BUILD)/host/versions_test.ok: tests/host/versions_test.c"
 if version_target not in makefile:
-    version_gate = "$(BUILD)/host/post_test.ok $(BUILD)/host/send_test.ok $(BUILD)/host/rest_test.ok"
-    if makefile.count(version_gate) != 1:
-        raise SystemExit("Makefile: host test gate insertion point not found")
-    makefile = makefile.replace(version_gate, version_gate + " " + version_target)
+    # Insert the multi-version test into the actual top-level `test:` prerequisites.
+    # The pinned LSFG4 Makefile ends this list with post_test.ok and send_test.ok;
+    # other revisions may add/remove prerequisites, so do not depend on a stale
+    # three-item literal from a different Makefile generation.
+    test_match = re.search(r"(?ms)^test:[^\\n]*(?:\\n[ \\t]+[^\\n]*)*", makefile)
+    if not test_match:
+        raise SystemExit("Makefile: top-level test target not found")
+    test_block = test_match.group(0)
+    send_gate = "$(BUILD)/host/send_test.ok"
+    if test_block.count(send_gate) != 1:
+        raise SystemExit("Makefile: expected one send_test prerequisite in test target")
+    test_block = test_block.replace(send_gate, send_gate + " " + version_target, 1)
+    makefile = makefile[:test_match.start()] + test_block + makefile[test_match.end():]
 if version_rule_marker not in makefile:
     if makefile.count(version_rule_anchor) != 1:
         raise SystemExit("Makefile: versions_test rule insertion point not found")
