@@ -604,6 +604,8 @@ patch_v3 = patch_text_once(
 profile_write("games/gta6/01.002.001/patches.c", patch_v2)
 profile_write("games/gta6/01.003.001/patches.c", patch_v3)
 profile_write("games/patch_sets.c", profile_file("games/patch_sets.c"))
+profile_write("games/gametabs.c", profile_file("games/gametabs.c"))
+profile_write("games/games.c", profile_file("games/games.c"))
 
 # Retain the pinned LSFG4 XML-ultrawide test and adapt fixtures to PR #281's version split.
 patch_test_path = Path("tests/host/patch_test.c")
