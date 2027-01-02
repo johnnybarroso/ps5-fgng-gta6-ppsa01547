@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang lld llvm glslang-tools spirv-tools cmake ninja-build pkg-config curl unzip
-          python -m pip install --disable-pip-version-check Mako Pillow PyYAML
+          python -m pip install --disable-pip-version-check Mako Pillow PyYAML cryptography
       - name: Fetch and merge upstream LSFG4 with GTA VI multi-version profiles
         shell: bash
         run: |
@@ -80,6 +80,104 @@ jobs:
                       raise SystemExit(f"{name}: expected exactly one occurrence, found {count}: {old}")
                   s = s.replace(old, new)
               p.write_text(s)
+
+          # Upstream send_tls_test.py uses -not_before/-not_after in "openssl req"
+          # and "openssl x509". Those flags were added to these commands in OpenSSL
+          # 3.4, while ubuntu-24.04 supplies OpenSSL 3.0. Generate the same fixed-date
+          # test certificates with cryptography instead of weakening date assertions.
+          test_path = Path("tests/host/send_tls_test.py")
+          test_source = test_path.read_text()
+          start = test_source.index("def authority(name):\\n")
+          end = test_source.index("\\n\\nclass Server:", start)
+          portable_cert_helpers = r'''
+          from datetime import datetime
+          from cryptography import x509
+          from cryptography.hazmat.primitives import hashes, serialization
+          from cryptography.hazmat.primitives.asymmetric import ec, rsa
+          from cryptography.x509.oid import NameOID
+
+          def _date(value):
+              return datetime.strptime(value, "%Y%m%d%H%M%SZ")
+
+          def _write_key(name, key):
+              data = key.private_bytes(
+                  serialization.Encoding.PEM,
+                  serialization.PrivateFormat.PKCS8,
+                  serialization.NoEncryption(),
+              )
+              with open(p(name + ".key"), "wb") as f:
+                  f.write(data)
+
+          def _write_certificate(name, cert):
+              with open(p(name + ".pem"), "wb") as f:
+                  f.write(cert.public_bytes(serialization.Encoding.PEM))
+
+          def authority(name):
+              key = ec.generate_private_key(ec.SECP256R1())
+              subject = x509.Name([
+                  x509.NameAttribute(NameOID.COMMON_NAME, "FGNG test " + name)
+              ])
+              cert = (
+                  x509.CertificateBuilder()
+                  .subject_name(subject)
+                  .issuer_name(subject)
+                  .public_key(key.public_key())
+                  .serial_number(x509.random_serial_number())
+                  .not_valid_before(_date("20200101000000Z"))
+                  .not_valid_after(_date("20400101000000Z"))
+                  .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+                  .add_extension(
+                      x509.KeyUsage(
+                          digital_signature=False,
+                          content_commitment=False,
+                          key_encipherment=False,
+                          data_encipherment=False,
+                          key_agreement=False,
+                          key_cert_sign=True,
+                          crl_sign=False,
+                          encipher_only=None,
+                          decipher_only=None,
+                      ),
+                      critical=True,
+                  )
+                  .sign(key, hashes.SHA256())
+              )
+              _write_key(name, key)
+              _write_certificate(name, cert)
+
+          def certificate(name, host, by, first="20260101000000Z", last="20380101000000Z",
+                          key=("ec", "-pkeyopt", "ec_paramgen_curve:P-256")):
+              if key == ("rsa:2048",):
+                  private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+              else:
+                  private_key = ec.generate_private_key(ec.SECP256R1())
+
+              ca_cert_path = p(by + ".pem")
+              ca_key_path = p(by + ".key")
+              with open(ca_cert_path, "rb") as f:
+                  ca_cert = x509.load_pem_x509_certificate(f.read())
+              with open(ca_key_path, "rb") as f:
+                  ca_key = serialization.load_pem_private_key(f.read(), password=None)
+
+              subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)])
+              cert = (
+                  x509.CertificateBuilder()
+                  .subject_name(subject)
+                  .issuer_name(ca_cert.subject)
+                  .public_key(private_key.public_key())
+                  .serial_number(x509.random_serial_number())
+                  .not_valid_before(_date(first))
+                  .not_valid_after(_date(last))
+                  .add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), critical=False)
+                  .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+                  .sign(ca_key, hashes.SHA256())
+              )
+              _write_key(name, private_key)
+              _write_certificate(name, cert)
+          '''
+          if "cryptography" not in __import__("importlib").util.find_spec("cryptography").name:
+              raise SystemExit("Python cryptography dependency is unavailable")
+          test_path.write_text(test_source[:start] + portable_cert_helpers + test_source[end:])
           PY
           python3 ../tools/port/enable_lsfg4_generator.py
           git diff --check
