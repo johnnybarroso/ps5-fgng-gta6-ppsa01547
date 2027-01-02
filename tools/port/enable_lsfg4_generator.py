@@ -181,8 +181,19 @@ if "const char *title_ids[NG_GAME_TITLES];" not in header:
     if header_count != 1:
         raise SystemExit("common/ng_game.h: could not migrate title_id/title_more to title_ids[]")
     const_header.write_text(header, encoding="utf-8")
-if "#define NG_GAME_TITLES 4" not in header:
-    raise SystemExit("common/ng_game.h: NG_GAME_TITLES constant is missing")
+title_limit = re.findall(r"(?m)^#define NG_GAME_TITLES\\s+(\\d+)\\s*$", header)
+if not title_limit:
+    include_anchor = "#include <stdint.h>\\n"
+    if header.count(include_anchor) != 1:
+        raise SystemExit("common/ng_game.h: cannot locate the include block for NG_GAME_TITLES")
+    header = header.replace(
+        include_anchor,
+        include_anchor + "\\n/* Maximum number of regional/edition Title IDs supported by one game profile. */\\n#define NG_GAME_TITLES 4\\n",
+        1,
+    )
+    const_header.write_text(header, encoding="utf-8")
+elif title_limit != ["4"]:
+    raise SystemExit(f"common/ng_game.h: expected NG_GAME_TITLES=4, found {title_limit}")
 
 inject_path = Path("loader/inject.c")
 inject = inject_path.read_text(encoding="utf-8")
