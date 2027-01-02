@@ -246,10 +246,10 @@ js = r"""
 """
 src = src.replace("</style>", css + "\n</style>", 1)
 panel = panel.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
-const listEnd = '  </div>\n  <section id="s-files">';
-if (src.split(listEnd).length - 1 !== 1)
-    raise SystemExit("unexpected FGNG settings list structure; cannot place updater card beside Credits");
-src = src.replace(listEnd, panel + "\n" + listEnd, 1)
+list_end = '  </div>\n  <section id="s-files">'
+if src.count(list_end) != 1:
+    raise SystemExit("unexpected FGNG settings list structure; cannot place updater card beside Credits")
+src = src.replace(list_end, panel + "\n" + list_end, 1)
 js = js.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
 src = src.replace("</body>", js + "\n</body>", 1)
 HTML.write_text(src, encoding="utf-8")
