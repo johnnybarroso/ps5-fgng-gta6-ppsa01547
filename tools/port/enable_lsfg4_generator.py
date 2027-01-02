@@ -526,7 +526,7 @@ replace_once(
 replace_once(
     "switches/switches.def",
     "/* --- FGNG's rows in the game's Settings menu:",
-    """/* Informational rows for the in-game Credits section. Their 0..0 range makes them fixed.
+    """/* Informational rows for the in-game Credits section. Their 0..0 range makes them fixed. */
 NG_SWITCH(credit_johnny,   TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
 NG_SWITCH(credit_swordpdf, TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
 NG_SWITCH(credit_bsk193,   TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
