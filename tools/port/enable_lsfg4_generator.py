@@ -268,6 +268,11 @@ for folder_version, allowed_versions in allowed_versions_by_folder.items():
         if game_version in seen_versions:
             raise SystemExit(f"{profile}: duplicate profile version {game_version}")
         seen_versions.add(game_version)
+        # The LSFG4-era source can leave both initializers in the renamed 01.002.001 file.
+        # Keep only the profile matching this directory; 01.003.001 has its own upstream file.
+        if game_version != folder_version:
+            updates.append((block_start, block_end, ""))
+            continue
         expected_ids = expected_title_ids[game_version]
 
         title_ids_pattern = re.compile(r'(?m)^([ \t]*)\.title_ids[ \t]*=\s*\{([^}]*)\},')
@@ -315,6 +320,9 @@ for folder_version, allowed_versions in allowed_versions_by_folder.items():
     for block_start, block_end, block in reversed(updates):
         source = source[:block_start] + block + source[block_end:]
     profile.write_text(source, encoding="utf-8")
+    written_versions = re.findall(r'(?m)^[ \\t]*\\.version[ \\t]*=[ \\t]*"([^"]+)"[ \\t]*,', source)
+    if written_versions != [folder_version]:
+        raise SystemExit(f"{profile}: expected exactly [{folder_version}], found {written_versions}")
 
 # Restore the LSFG4 1.0.1 512 MiB budget reduction and known VI-Patch reservations
 # on the newly split 01.003.001 profile. Keep PR #281's version-specific marks and layout.
