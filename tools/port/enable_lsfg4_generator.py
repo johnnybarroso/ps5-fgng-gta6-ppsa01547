@@ -547,7 +547,7 @@ patch_v3 = patch_text_once(
 profile_write("games/gta6/01.003.001/patches.c", patch_v3)
 profile_write("games/patch_sets.c", profile_file("games/patch_sets.c"))
 
-# The old LSFG4 patch test covers NG_SPARE_LOW and the XML ultrawide policy, which remain.
+# Retain the pinned LSFG4 patch tests for XML ultrawide policy; do not assume later spare-layout macros.
 # Remove only the old V3 VI-Patch checks: PR #281 has no V3 VI-Patch table for this build.
 patch_test_path = Path("tests/host/patch_test.c")
 patch_test = patch_test_path.read_text(encoding="utf-8")
@@ -585,8 +585,6 @@ for obsolete in ("ng_patch_set_gta6_1003", "ng_game_gta6_1003", "ultrawide_01_00
         raise SystemExit(f"tests/host/patch_test.c: obsolete V3 VI-Patch reference remains: {obsolete}")
 if "static void titles_and_wide(void)" not in patch_test or "ultrawide left off" not in patch_test:
     raise SystemExit("tests/host/patch_test.c: LSFG4 XML-ultrawide coverage was lost")
-if "NG_SPARE_LOW" not in patch_loader or "NG_SPARE_LOW_END - NG_SPARE_LOW" not in patch_loader:
-    raise SystemExit("loader/patch.c: LSFG4 low spare-memory guard was lost")
 patch_test_path.write_text(patch_test.rstrip() + "\n", encoding="utf-8")
 
 # Refuse any partial/legacy patch ABI after the migration.
