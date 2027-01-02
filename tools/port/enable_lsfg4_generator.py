@@ -154,6 +154,8 @@ if remaining:
     raise SystemExit("Makefile: obsolete GTA VI paths remain: " + ", ".join(remaining))
 if "$(GAME_C)" not in makefile or "games/gta6/01.003.001/patches_gen.c" not in makefile:
     raise SystemExit("Makefile: versioned profile/source lists are incomplete")
+# Avoid leaving trailing spaces when a source entry is appended to a continued Makefile line.
+makefile = re.sub(r"[ \t]+(?=\r?$)", "", makefile, flags=re.MULTILINE)
 makefile_path.write_text(makefile, encoding="utf-8")
 
 # Normalize each profile by its own .version field. The LSFG4 source file can retain both
