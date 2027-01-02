@@ -331,7 +331,7 @@ replace_once(
     "tests/host/gametab_gen_test.py",
     """    expect({row["name"] for row in rows if row["keep"]} == set(game["RESTORE_KEEPS"]),
            "the rows the game never resets (struct ng_gametab_row keep): RESTORE_KEEPS, the Preset among them")""",
-    """    informational = {row["name"] for row in rows if row.get("info")}
+    """    informational = {row["name"] for row in want_rows if row.get("info")}
     never_reset = set(game["RESTORE_KEEPS"]) | informational
     expect({row["name"] for row in rows if row["keep"]} == never_reset,
            "the rows the game never resets, including informational Credits rows")""",
