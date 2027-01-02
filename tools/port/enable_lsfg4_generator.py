@@ -755,51 +755,118 @@ replace_once(
     '"the 52 rows: 17 Steppers with names, 9 numbers or fixed information rows, the rest toggles"',
 )
 
-# Normalize the LSFG4 GTA VI profile shape to the version-specific IDs from PR #281.
-# The merge can preserve title_id/title_more on one profile while title_ids[] is used by the
-# newer loader. Normalize those fields independently: the upstream initializer may contain
-# comments or spacing that make a paired-line substitution brittle.
+# Normalize each profile by its own .version field. The LSFG4 source file can retain both
+# historical profile initializers after PR #281 moves them into version-specific folders.
 expected_title_ids = {
     "01.002.001": ("PPSA38500",),
     "01.003.001": ("PPSA01547", "PPSA38500"),
 }
-for version, expected_ids in expected_title_ids.items():
-    profile = Path("games/gta6") / version / "game.c"
+allowed_versions_by_folder = {
+    "01.002.001": {"01.002.001", "01.003.001"},
+    "01.003.001": {"01.003.001"},
+}
+for folder_version, allowed_versions in allowed_versions_by_folder.items():
+    profile = Path("games/gta6") / folder_version / "game.c"
     source = profile.read_text(encoding="utf-8")
-    title_ids_pattern = re.compile(r'(?m)^([ \t]*)\.title_ids[ \t]*=\s*\{([^}]*)\},')
-    current_ids = title_ids_pattern.findall(source)
-    legacy_ids_pattern = re.compile(r'(?m)^([ \t]*)\.title_id[ \t]*=')
-    legacy_ids = list(legacy_ids_pattern.finditer(source))
-    if current_ids:
-        if len(current_ids) != 1 or legacy_ids:
-            raise SystemExit(f"{profile}: ambiguous or mixed title ID initializers")
-        parsed_ids = tuple(re.findall(r'"([^"]+)"', current_ids[0][1]))
-        if parsed_ids != expected_ids:
-            raise SystemExit(f"{profile}: title_ids are {parsed_ids}, expected {expected_ids}")
-        if re.search(r'(?m)^[ \t]*\.title_more[ \t]*=', source):
-            raise SystemExit(f"{profile}: stale title_more initializer beside title_ids")
-        continue
+    starts = list(re.finditer(r'(?m)^const struct ng_game\s+([A-Za-z_]\w*)\s*=\s*\{', source))
+    if not starts:
+        raise SystemExit(f"{profile}: no ng_game profile initializer found")
 
-    if len(legacy_ids) != 1:
-        raise SystemExit(f"{profile}: expected one legacy title_id initializer, found {len(legacy_ids)}")
-    indent = legacy_ids[0].group(1)
-    title_ids = ", ".join(f'"{title}"' for title in expected_ids)
-    source, count = re.subn(
-        r'(?m)^([ \t]*)\.title_id[ \t]*=[ \t]*"[^"]+"[ \t]*,[^\r\n]*(?:\r?\n|$)',
-        lambda match: f'{match.group(1)}.title_ids = {{ {title_ids} }},\n',
-        source,
-        count=1,
-    )
-    if count != 1:
-        raise SystemExit(f"{profile}: could not replace the legacy title_id initializer")
-    source, more_count = re.subn(
-        r'(?m)^[ \t]*\.title_more[ \t]*=[ \t]*\{[^}]*\},[^\r\n]*(?:\r?\n|$)',
-        "",
-        source,
-    )
-    if more_count > 1 or re.search(r'(?m)^[ \t]*\.title_(?:id|more)[ \t]*=', source):
-        raise SystemExit(f"{profile}: legacy title ID fields remain after normalization")
+    seen_versions = set()
+    updates = []
+    for match in starts:
+        block_start = match.start()
+        block_end = source.find("\n};", match.end())
+        if block_end < 0:
+            raise SystemExit(f"{profile}: unterminated profile {match.group(1)}")
+        block_end += len("\n};")
+        block = source[block_start:block_end]
+
+        version_match = re.search(r'(?m)^[ \t]*\.version[ \t]*=[ \t]*"([^"]+)"[ \t]*,', block)
+        if not version_match:
+            raise SystemExit(f"{profile}: {match.group(1)} has no .version field")
+        game_version = version_match.group(1)
+        if game_version not in allowed_versions:
+            raise SystemExit(f"{profile}: unexpected profile version {game_version}")
+        if game_version in seen_versions:
+            raise SystemExit(f"{profile}: duplicate profile version {game_version}")
+        seen_versions.add(game_version)
+        expected_ids = expected_title_ids[game_version]
+
+        title_ids_pattern = re.compile(r'(?m)^([ \t]*)\.title_ids[ \t]*=\s*\{([^}]*)\},')
+        current_ids = list(title_ids_pattern.finditer(block))
+        legacy_ids = list(re.finditer(r'(?m)^[ \t]*\.title_id[ \t]*=', block))
+        legacy_more = list(re.finditer(r'(?m)^[ \t]*\.title_more[ \t]*=', block))
+
+        if current_ids:
+            if len(current_ids) != 1 or legacy_ids or legacy_more:
+                raise SystemExit(f"{profile}: {match.group(1)} has mixed title ID initializers")
+            parsed_ids = tuple(re.findall(r'"([^"]+)"', current_ids[0].group(2)))
+            if parsed_ids != expected_ids:
+                raise SystemExit(f"{profile}: {match.group(1)} title_ids are {parsed_ids}, expected {expected_ids}")
+        else:
+            if len(legacy_ids) != 1:
+                raise SystemExit(
+                    f"{profile}: {match.group(1)} expected one legacy title_id, found {len(legacy_ids)}"
+                )
+            if len(legacy_more) > 1:
+                raise SystemExit(f"{profile}: {match.group(1)} has multiple title_more initializers")
+            ids_text = ", ".join(f'"{title}"' for title in expected_ids)
+            block, count = re.subn(
+                r'(?m)^([ \t]*)\.title_id[ \t]*=[ \t]*"[^"]+"[ \t]*,[^\r\n]*(?:\r?\n|$)',
+                lambda item: f'{item.group(1)}.title_ids = {{ {ids_text} }},\n',
+                block,
+                count=1,
+            )
+            if count != 1:
+                raise SystemExit(f"{profile}: could not replace {match.group(1)} title_id")
+            block, more_count = re.subn(
+                r'(?ms)^[ \t]*\.title_more[ \t]*=[ \t]*\{.*?\}[ \t]*,[^\r\n]*(?:\r?\n|$)',
+                "",
+                block,
+            )
+            if more_count != len(legacy_more):
+                raise SystemExit(f"{profile}: could not remove {match.group(1)} title_more")
+            if re.search(r'(?m)^[ \t]*\.title_(?:id|more)[ \t]*=', block):
+                raise SystemExit(f"{profile}: legacy title ID fields remain in {match.group(1)}")
+
+        updates.append((block_start, block_end, block))
+
+    required_version = folder_version
+    if required_version not in seen_versions:
+        raise SystemExit(f"{profile}: missing required profile version {required_version}")
+    for block_start, block_end, block in reversed(updates):
+        source = source[:block_start] + block + source[block_end:]
     profile.write_text(source, encoding="utf-8")
+
+# Restore the LSFG4 1.0.1 512 MiB budget reduction and known VI-Patch reservations
+# on the newly split 01.003.001 profile. Keep PR #281's version-specific marks and layout.
+replace_once(
+    "games/gta6/01.003.001/game.c",
+    "    .budget_lowered = 0x145c00000ull,",
+    "    .budget_lowered = 0x165c00000ull,",
+)
+replace_once(
+    "games/gta6/01.003.001/game.c",
+    "    .pad_known = { { 0, 0 } },",
+    """    .pad_known = {
+        { 0x8eca220, 76 },  /* VI-Patch: ultrawide */
+        { 0x8eca270, 302 }, /* VI-Patch: field of view (NG's own, fov-*, has its code at its start: one or the other) */
+        { 0x8eca400, 506 }, /* VI-Patch: weather fix */
+        { 0x8ecb880, 79 },  /* VI-Patch: hidden settings */
+        { 0x8ecbfa8, 80 },  /* VI-Patch: field of view */
+        { 0x8ecb8d0, 129 }, /* VI-Patch: hidden settings, its tab hook */
+        { 0x8ecb954, 62 },  /* VI-Patch: hidden settings, its register hook */
+    },""",
+)
+replace_once(
+    "games/gta6/01.003.001/game.c",
+    "    .pad_seen = { { 0, 0 } },",
+    """    .pad_seen = {
+        { 0x8ec9400, 331 }, /* VI-Patch: hidden settings, its names cave */
+        { 0x8ec954c, 49 },  /* VI-Patch: hidden settings, its own tab's lookup */
+    },""",
+)
 
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
 for version in ("01.002.001", "01.003.001"):
