@@ -25,12 +25,10 @@ replace_once(
 replace_once(
     "switches/switches.def",
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
-    """NG_MENU(generator, "Generator", "LSFG4 pack: /data/ps5-fg-ng/lsfg4.ngp. Credits: Swordpdf, bsk193, jamesst20, Johnny Eugenio.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time. Credits: Swordpdf, bsk193, jamesst20, Johnny Eugenio.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
 replace_once(
     "switches/switches.def",
-    """NG_MENU(hud, "HUD Rules", "How MOTION and FSR3 keep the HUD clean when they cannot read the game's UI layer, as with UI Masks Off.", "By the game's UI mark|Always|None", LIVE)""",
-    """NG_MENU(hud, "HUD Rules", "HUD handling when MOTION/FSR3 cannot read the game's UI layer.", "By the game's UI mark|Always|None", LIVE)""",
 )
 replace_once(
     "switches/switches.def",
