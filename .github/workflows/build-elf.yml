@@ -60,23 +60,9 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          replacements = {
-              "tests/host/versions_test.c": [
-                  ('snprintf(pattern, sizeof pattern, "%s/%%s.xml", sys);',
-                   'snprintf(pattern, sizeof pattern, "%.580s/%%s.xml", sys);'),
-                  ('snprintf(other, sizeof other, "%s/PPSA01547.xml", sys);',
-                   'snprintf(other, sizeof other, "%.580s/PPSA01547.xml", sys);')
-              ],
-          }
-          for name, pairs in replacements.items():
-              p = Path(name)
-              s = p.read_text()
-              for old, new in pairs:
-                  count = s.count(old)
-                  if count != 1:
-                      raise SystemExit(f"{name}: expected exactly one occurrence, found {count}: {old}")
-                  s = s.replace(old, new)
-              p.write_text(s)
+          # The pinned Swordpdf source does not contain the legacy
+          # versions_test.c file; regional GTA VI IDs are already covered
+          # by the upstream game profile, so no patch is needed here.
 
           # Upstream send_tls_test.py uses -not_before/-not_after in "openssl req"
           # and "openssl x509". Those flags were added to these commands in OpenSSL
