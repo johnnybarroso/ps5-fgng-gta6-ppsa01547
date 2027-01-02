@@ -45,13 +45,19 @@ jobs:
           git fetch --no-tags origin f981f09cffafd4793fdb184a14f8174a2607e156
           git checkout --detach FETCH_HEAD
           echo "LSFG4_HEAD=$(git rev-parse HEAD)" | tee ../upstream-refs.txt
-          # This pinned Swordpdf revision already contains both GTA VI versions and
-          # both regional title IDs (PPSA01547/PPSA38500). Do not merge the older
-          # Jamesst20 history here: its version-table refactor is incompatible with
-          # this upstream loader ABI and is unnecessary for the required GTA VI profile.
-          grep -q '.title_more = { "PPSA01547", "PPSA29660" }' games/gta6/game.c
-          grep -q '.version = "01.003.001"' games/gta6/game.c
-          printf '%s\\n' "GTA VI 01.002.001 and 01.003.001 profiles; PPSA01547 and PPSA38500 already supported by pinned upstream." > ../merge-stat.txt
+          # Fetch the GTA VI multi-version PR as a read-only source for the
+          # selective port script. Do not merge its divergent loader/core history.
+          git remote add gta-profile https://github.com/jamesst20/ps5-fgng.git
+          git fetch --no-tags gta-profile cad95ecb113215ffa2b85a3c89c3f9831b345535
+          GTA_PROFILE_HEAD=$(git rev-parse FETCH_HEAD)
+          echo "GTA_PROFILE_HEAD=$GTA_PROFILE_HEAD" | tee -a ../upstream-refs.txt
+          # This one test fixture is not in the pinned LSFG4 tree; the port script
+          # uses the PR commit only for selected source files and this test.
+          git show "$GTA_PROFILE_HEAD:tests/host/versions_test.c" > tests/host/versions_test.c
+          test -s tests/host/versions_test.c
+          grep -Fq '.title_more = { "PPSA01547", "PPSA29660" }' games/gta6/game.c
+          grep -Fq '.version = "01.003.001"' games/gta6/game.c
+          printf '%s\\n' "Selective GTA VI profile source fetched; no divergent history merged." > ../merge-stat.txt
           : > ../upstream-merge.patch
       - name: Apply integration and test-baseline fixes
         working-directory: source
@@ -60,9 +66,25 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          # The pinned Swordpdf source does not contain the legacy
-          # versions_test.c file; regional GTA VI IDs are already covered
-          # by the upstream game profile, so no patch is needed here.
+          # Bound the test fixture's directory prefix so its 600-byte buffers
+          # remain safe even when GitHub runner paths grow.
+          replacements = {
+              "tests/host/versions_test.c": [
+                  ('snprintf(pattern, sizeof pattern, "%s/%%s.xml", sys);',
+                   'snprintf(pattern, sizeof pattern, "%.580s/%%s.xml", sys);'),
+                  ('snprintf(other, sizeof other, "%s/PPSA01547.xml", sys);',
+                   'snprintf(other, sizeof other, "%.580s/PPSA01547.xml", sys);'),
+              ],
+          }
+          for name, pairs in replacements.items():
+              p = Path(name)
+              source = p.read_text(encoding="utf-8")
+              for old, new in pairs:
+                  count = source.count(old)
+                  if count != 1:
+                      raise SystemExit(f"{name}: expected exactly one occurrence, found {count}: {old}")
+                  source = source.replace(old, new, 1)
+              p.write_text(source, encoding="utf-8")
 
           # Upstream send_tls_test.py uses -not_before/-not_after in "openssl req"
           # and "openssl x509". Those flags were added to these commands in OpenSSL
