@@ -17,6 +17,173 @@ def replace_once(path, old, new):
         raise SystemExit(f"{path}: expected exactly one target, found {count}: {old!r}")
     p.write_text(s.replace(old, new), encoding="utf-8")
 
+# Port the PR #281 version-folder build graph into the newer LSFG4 Makefile.
+# Keep LSFG4-only targets (send/TLS and its additional host tests) intact.
+replace_once(
+    "Makefile",
+    """PATCH_C    := loader/patch.c loader/xml.c games/patch_sets.c games/gta6/patches.c games/gta6/patches_gen.c \
+              games/gta6/patches_vipatch.c games/gta6/patches_1003.c games/gta6/patches_vipatch_1003.c
+GAMETAB_C  := loader/gametab.c loader/reset.c games/gametabs.c games/gta6/gametab_gen.c \
+              games/gta6/1003/gametab_gen.c""",
+    """PATCH_C    := loader/patch.c loader/xml.c games/patch_sets.c games/gta6/01.002.001/patches.c games/gta6/01.002.001/patches_gen.c \
+              games/gta6/01.002.001/patches_vipatch.c games/gta6/01.003.001/patches.c games/gta6/01.003.001/patches_gen.c
+GAMETAB_C  := loader/gametab.c loader/reset.c games/gametabs.c games/gta6/01.002.001/gametab_gen.c games/gta6/01.003.001/gametab_gen.c
+GAME_C     := games/gta6/01.002.001/game.c games/gta6/01.003.001/game.c""",
+)
+replace_once(
+    "Makefile",
+    "LOADER_C   := loader/main.c loader/inject.c $(LIFE_C) loader/place.c loader/sensors.c loader/uiscan.c loader/text.c games/games.c games/gta6/game.c $(COMMON_C) $(PATCH_C) \\",
+    "LOADER_C   := loader/main.c loader/inject.c $(LIFE_C) loader/place.c loader/sensors.c loader/uiscan.c loader/text.c games/games.c $(GAME_C) $(COMMON_C) $(PATCH_C) \\",
+)
+replace_once(
+    "Makefile",
+    """$(BUILD)/host/pause_image_test.ok: tests/host/pause_image_test.py $(PAUSE_BINS) games/gta6/gametab.py tools/gen_pause_image.py \
+                                   tools/gen_sunset.py tools/gen_font.py""",
+    """$(BUILD)/host/pause_image_test.ok: tests/host/pause_image_test.py $(PAUSE_BINS) games/gta6/01.002.001/gametab.py tools/gen_pause_image.py \
+                                   tools/gen_sunset.py tools/gen_font.py""",
+)
+replace_once(
+    "Makefile",
+    "$(PY) tests/host/pause_image_test.py $(PAUSE_BINS) games/gta6",
+    "$(PY) tests/host/pause_image_test.py $(PAUSE_BINS) games/gta6/01.002.001",
+)
+replace_once(
+    "Makefile",
+    "$(BUILD)/host/budget_test.ok: tests/host/budget_test.c loader/budget.c loader/budget.h games/gta6/game.c common/ng_game.h",
+    "$(BUILD)/host/budget_test.ok: tests/host/budget_test.c loader/budget.c loader/budget.h games/gta6/01.002.001/game.c common/ng_game.h",
+)
+replace_once(
+    "Makefile",
+    "$(HOSTCC) -O1 -g $(WARN) -o $(@:.ok=) tests/host/budget_test.c loader/budget.c games/gta6/game.c",
+    "$(HOSTCC) -O1 -g $(WARN) -o $(@:.ok=) tests/host/budget_test.c loader/budget.c games/gta6/01.002.001/game.c",
+)
+replace_once(
+    "Makefile",
+    "$(BUILD)/host/place_test.ok: tests/host/place_test.c loader/place.c loader/place.h games/gta6/game.c common/ng_game.h",
+    "$(BUILD)/host/place_test.ok: tests/host/place_test.c loader/place.c loader/place.h games/gta6/01.002.001/game.c common/ng_game.h",
+)
+replace_once(
+    "Makefile",
+    "$(HOSTCC) -O1 -g $(WARN) -o $(@:.ok=) tests/host/place_test.c loader/place.c games/gta6/game.c",
+    "$(HOSTCC) -O1 -g $(WARN) -o $(@:.ok=) tests/host/place_test.c loader/place.c games/gta6/01.002.001/game.c",
+)
+replace_once(
+    "Makefile",
+    """$(BUILD)/$(1)/host/patch_test.ok: tests/host/patch_test.c $(PATCH_C) loader/place.c games/gta6/game.c $(SWITCH_SRC) \
+                                  $(wildcard loader/*.h common/*.h games/gta6/*.h)""",
+    """$(BUILD)/$(1)/host/patch_test.ok: tests/host/patch_test.c $(PATCH_C) loader/place.c $(GAME_C) $(SWITCH_SRC) \
+                                  $(wildcard loader/*.h common/*.h games/gta6/*/*.h)""",
+)
+replace_once(
+    "Makefile",
+    "    loader/place.c games/gta6/game.c $(COMMON_C)",
+    "    loader/place.c $(GAME_C) $(COMMON_C)",
+)
+replace_once(
+    "Makefile",
+    """$(BUILD)/$(1)/host/gametab_test.ok: tests/host/gametab_test.c $(GAMETAB_C) loader/preset.c $(PATCH_C) loader/place.c games/gta6/game.c $(SWITCH_SRC) \
+                                    $(wildcard loader/*.h common/*.h) $(PAUSE_IMAGE_C)""",
+    """$(BUILD)/$(1)/host/gametab_test.ok: tests/host/gametab_test.c $(GAMETAB_C) loader/preset.c $(PATCH_C) loader/place.c $(GAME_C) $(SWITCH_SRC) \
+                                    $(wildcard loader/*.h common/*.h) $(PAUSE_IMAGE_C)""",
+)
+replace_once(
+    "Makefile",
+    "    games/gta6/game.c $(COMMON_C) $(PAUSE_IMAGE_C)",
+    "    $(GAME_C) $(COMMON_C) $(PAUSE_IMAGE_C)",
+)
+# Add the multi-title/multi-version host test to the mandatory test gate.
+replace_once(
+    "Makefile",
+    "      $(BUILD)/host/post_test.ok $(BUILD)/host/send_test.ok $(BUILD)/host/rest_test.ok",
+    "      $(BUILD)/host/post_test.ok $(BUILD)/host/send_test.ok $(BUILD)/host/rest_test.ok $(BUILD)/host/versions_test.ok",
+)
+replace_once(
+    "Makefile",
+    """# FGNG's rows in the game's Settings menu: the loader side against a stand-in game
+define GAMETAB_TEST""",
+    """# One game at several versions and under several title IDs: real profiles and patch tables.
+$(BUILD)/host/versions_test.ok: tests/host/versions_test.c $(PATCH_C) loader/place.c games/games.c $(GAME_C) $(SWITCH_SRC) \
+                                $(wildcard loader/*.h common/*.h games/gta6/*/*.h)
+	@mkdir -p $(@D)
+	$(HOSTCC) -O1 -g $(WARN) -o $(@:.ok=) tests/host/versions_test.c $(PATCH_C) loader/place.c games/games.c $(GAME_C) $(COMMON_C)
+	$(@:.ok=) $(@D)/versions_test.d
+	@touch $@
+
+# FGNG's rows in the game's Settings menu: the loader side against a stand-in game
+define GAMETAB_TEST""",
+)
+replace_once(
+    "Makefile",
+    """# graphics-titles.json> checks games/gta6/graphics_titles.py against it)
+$(BUILD)/host/gametab_gen_test.ok: tests/host/gametab_gen_test.py tools/gen_gametab.py games/gta6/gametab_gen.c \
+                                   games/gta6/gametab.py games/gta6/gametab_vipatch.py games/gta6/gametab_caves.S \
+                                   games/gta6/graphics_titles.py docs/GRAPHICS_TITLES.md \
+                                   games/gta6/patches_gen.c games/gta6/patches_vipatch.c switches/switches.def
+	@mkdir -p $(@D)
+	$(PY) tests/host/gametab_gen_test.py switches/switches.def games/gta6 games/gta6/gametab_gen.c
+	@touch $@
+
+# games/gta6/gametab_gen.c again (needs clang, ld.lld, llvm-objcopy, llvm-nm); the file is kept in this tree
+gen-gametab:
+	$(PY) tools/gen_gametab.py switches/switches.def games/gta6 games/gta6/gametab_gen.c""",
+    """# graphics-titles.json> checks games/gta6/01.002.001/graphics_titles.py against it)
+$(BUILD)/host/gametab_gen_test.ok: tests/host/gametab_gen_test.py tools/gen_gametab.py games/gta6/01.002.001/gametab_gen.c \
+                                   games/gta6/01.002.001/gametab.py games/gta6/01.002.001/gametab_vipatch.py games/gta6/01.002.001/gametab_caves.S \
+                                   games/gta6/01.002.001/graphics_titles.py docs/GRAPHICS_TITLES.md \
+                                   games/gta6/01.002.001/patches_gen.c games/gta6/01.002.001/patches_vipatch.c switches/switches.def
+	@mkdir -p $(@D)
+	$(PY) tests/host/gametab_gen_test.py switches/switches.def games/gta6/01.002.001 games/gta6/01.002.001/gametab_gen.c
+	@touch $@
+
+# Each GTA VI version's gametab_gen.c is regenerated independently.
+gen-gametab:
+	$(PY) tools/gen_gametab.py switches/switches.def games/gta6/01.002.001 games/gta6/01.002.001/gametab_gen.c
+	$(PY) tools/gen_gametab.py switches/switches.def games/gta6/01.003.001 games/gta6/01.003.001/gametab_gen.c""",
+)
+replace_once(
+    "Makefile",
+    """$(BUILD)/$(1)/host/life_test.ok: tests/host/life_test.c $(LIFE_C) loader/life.h loader/inject.h games/gta6/game.c \
+                                 loader/preset.c loader/preset.h $(wildcard common/*.h) $(SWITCH_SRC)""",
+    """$(BUILD)/$(1)/host/life_test.ok: tests/host/life_test.c $(LIFE_C) loader/life.h loader/inject.h games/gta6/01.002.001/game.c \
+                                 loader/preset.c loader/preset.h $(wildcard common/*.h) $(SWITCH_SRC)""",
+)
+replace_once(
+    "Makefile",
+    "tests/host/life_test.c $(LIFE_C) loader/preset.c games/gta6/game.c \\",
+    "tests/host/life_test.c $(LIFE_C) loader/preset.c games/gta6/01.002.001/game.c \\",
+)
+replace_once(
+    "Makefile",
+    "games/gta6/patches_gen.c tools/patch_sites.txt $(if $(wildcard games/gta6/patch_stock.txt),--stock games/gta6/patch_stock.txt)",
+    "games/gta6/01.002.001/patches_gen.c tools/patch_sites.txt $(if $(wildcard games/gta6/01.002.001/patch_stock.txt),--stock games/gta6/01.002.001/patch_stock.txt)",
+)
+replace_once(
+    "Makefile",
+    "tools/gen_vipatch.py $(VIPATCH_SRC) games/gta6/patches_gen.c $(DUMP_DIR) games/gta6/patches_vipatch.c",
+    "tools/gen_vipatch.py $(VIPATCH_SRC) games/gta6/01.002.001/patches_gen.c $(DUMP_DIR) games/gta6/01.002.001/patches_vipatch.c",
+)
+replace_once(
+    "Makefile",
+    "$(BUILD)/$(1)/core/applystub.bin games/gta6/game.c $(wildcard common/*.h) $(SWITCH_SRC)",
+    "$(BUILD)/$(1)/core/applystub.bin games/gta6/01.002.001/game.c $(wildcard common/*.h) $(SWITCH_SRC)",
+)
+replace_once(
+    "Makefile",
+    "tests/host/live_test.c loader/live.c loader/reset.c loader/preset.c games/gta6/game.c \\",
+    "tests/host/live_test.c loader/live.c loader/reset.c loader/preset.c games/gta6/01.002.001/game.c \\",
+)
+replace_once(
+    "Makefile",
+    "gpu/ng_gpu_words.c games/games.c games/gta6/game.c $(wildcard loader/*.h common/*.h gpu/*.h games/*.h)",
+    "gpu/ng_gpu_words.c games/games.c $(GAME_C) $(wildcard loader/*.h common/*.h gpu/*.h games/*.h)",
+)
+replace_once(
+    "Makefile",
+    "tests/host/inject_test.c gpu/ng_gpu_words.c loader/uiscan.c games/games.c games/gta6/game.c",
+    "tests/host/inject_test.c gpu/ng_gpu_words.c loader/uiscan.c games/games.c $(GAME_C)",
+)
+
+
 # Resolve the overlapping GTA VI multi-title change against the newer LSFG4 main base.
 # The upstream LSFG4 line added title_more[3]; GTA VI 01.003.001 needs one profile to serve
 # PPSA01547 and PPSA38500. Use the PR #281 title_ids array and keep the newer build_of logic.
