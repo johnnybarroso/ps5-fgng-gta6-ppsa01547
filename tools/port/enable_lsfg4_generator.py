@@ -164,7 +164,7 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
-    'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 66',
+    'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 67',
     'len(set(r["list"] for r in plain if r["list"])) == 17 and len(set(used)) == len(used) == 64',
 )
 replace_once(
