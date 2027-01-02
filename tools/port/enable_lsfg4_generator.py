@@ -755,23 +755,51 @@ replace_once(
     '"the 52 rows: 17 Steppers with names, 9 numbers or fixed information rows, the rest toggles"',
 )
 
-# Normalize the old LSFG4 GTA VI profile shape after the PR #281 folder split.
-# The merge keeps the LSFG4-side title_id/title_more initializer in the renamed 01.002.001 file;
-# the version-folder model uses title_ids[] and the 01.003.001 profile has its own explicit IDs.
-for version in ("01.002.001", "01.003.001"):
+# Normalize the LSFG4 GTA VI profile shape to the version-specific IDs from PR #281.
+# The merge can preserve title_id/title_more on one profile while title_ids[] is used by the
+# newer loader. Normalize those fields independently: the upstream initializer may contain
+# comments or spacing that make a paired-line substitution brittle.
+expected_title_ids = {
+    "01.002.001": ("PPSA38500",),
+    "01.003.001": ("PPSA01547", "PPSA38500"),
+}
+for version, expected_ids in expected_title_ids.items():
     profile = Path("games/gta6") / version / "game.c"
     source = profile.read_text(encoding="utf-8")
-    if ".title_id =" in source or ".title_more =" in source:
-        source, count = re.subn(
-            r'(?m)^([ \t]*)\.title_id[ \t]*=[ \t]*("[^"]+"),[ \t]*\r?\n'
-            r'(?:[ \t]*\.title_more[ \t]*=[ \t]*\{[^}]*\},[ \t]*\r?\n)?',
-            r'\1.title_ids = { \2 },\n',
-            source,
-            count=1,
-        )
-        if count != 1 or ".title_id =" in source or ".title_more =" in source:
-            raise SystemExit(f"{profile}: could not normalize legacy title_id/title_more initializer")
-        profile.write_text(source, encoding="utf-8")
+    title_ids_pattern = re.compile(r'(?m)^([ \\t]*)\\.title_ids[ \\t]*=\\s*\\{([^}]*)\\},')
+    current_ids = title_ids_pattern.findall(source)
+    legacy_ids_pattern = re.compile(r'(?m)^([ \\t]*)\\.title_id[ \\t]*=')
+    legacy_ids = list(legacy_ids_pattern.finditer(source))
+    if current_ids:
+        if len(current_ids) != 1 or legacy_ids:
+            raise SystemExit(f"{profile}: ambiguous or mixed title ID initializers")
+        parsed_ids = tuple(re.findall(r'"([^"]+)"', current_ids[0][1]))
+        if parsed_ids != expected_ids:
+            raise SystemExit(f"{profile}: title_ids are {parsed_ids}, expected {expected_ids}")
+        if re.search(r'(?m)^[ \\t]*\\.title_more[ \\t]*=', source):
+            raise SystemExit(f"{profile}: stale title_more initializer beside title_ids")
+        continue
+
+    if len(legacy_ids) != 1:
+        raise SystemExit(f"{profile}: expected one legacy title_id initializer, found {len(legacy_ids)}")
+    indent = legacy_ids[0].group(1)
+    title_ids = ", ".join(f'"{title}"' for title in expected_ids)
+    source, count = re.subn(
+        r'(?m)^([ \\t]*)\\.title_id[ \\t]*=[ \\t]*"[^"]+"[ \\t]*,[^\\r\\n]*(?:\\r?\\n|$)',
+        lambda match: f'{match.group(1)}.title_ids = {{ {title_ids} }},\\n',
+        source,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit(f"{profile}: could not replace the legacy title_id initializer")
+    source, more_count = re.subn(
+        r'(?m)^[ \\t]*\\.title_more[ \\t]*=[ \\t]*\\{[^}]*\\},[^\\r\\n]*(?:\\r?\\n|$)',
+        "",
+        source,
+    )
+    if more_count > 1 or re.search(r'(?m)^[ \\t]*\\.title_(?:id|more)[ \\t]*=', source):
+        raise SystemExit(f"{profile}: legacy title ID fields remain after normalization")
+    profile.write_text(source, encoding="utf-8")
 
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
 for version in ("01.002.001", "01.003.001"):
