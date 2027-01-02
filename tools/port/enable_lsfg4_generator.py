@@ -143,7 +143,7 @@ replace_once(
 # Keep every other borrowed Stepper and the original menu-row ordering/layout unchanged.
 replace_once(
     "tests/host/gametab_test.c",
-    '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\\n',
+    '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\n',
     "",
 )
 replace_once(
@@ -172,23 +172,8 @@ replace_once(
 # The profile still has 18 base rows and 30 menu-block rows; only one borrowed Stepper was removed.
 replace_once(
     "tests/host/gametab_test.c",
-    "0 of its 31 rows on",
-    "0 of its 30 rows on",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    "game_menu=added: 17 rows in its own tab",
-    "game_menu=added: 18 rows in its own tab",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    "FGNG Settings shows its first 17 rows",
-    "FGNG Settings shows its first 18 rows",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    "T->row[T->rows_base + 3 + i]",
-    "T->row[T->rows_base + 2 + i]",
+    "game_menu_lists=12 rows show the game's Stepper with FGNG's names:",
+    "game_menu_lists=11 rows show the game's Stepper with FGNG's names:",
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
