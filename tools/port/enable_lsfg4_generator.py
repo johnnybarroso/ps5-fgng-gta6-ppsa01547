@@ -52,12 +52,13 @@ makefile = makefile.replace(
 
 # Both version-specific game profiles belong in the loader and multi-version tests.
 life_line = "LIFE_C     := loader/life.c loader/blackbox.c\n"
-if makefile.count(life_line) != 1:
-    raise SystemExit("Makefile: could not locate the LIFE_C declaration")
-makefile = makefile.replace(
-    life_line,
-    life_line + "GAME_C     := games/gta6/01.002.001/game.c games/gta6/01.003.001/game.c\n",
-)
+game_line = "GAME_C     := games/gta6/01.002.001/game.c games/gta6/01.003.001/game.c\n"
+if "GAME_C     :=" not in makefile:
+    if makefile.count(life_line) != 1:
+        raise SystemExit("Makefile: could not locate the LIFE_C declaration")
+    makefile = makefile.replace(life_line, life_line + game_line)
+elif game_line.rstrip("\n") not in makefile:
+    raise SystemExit("Makefile: GAME_C exists but does not contain both GTA VI profiles")
 makefile = makefile.replace(
     "games/games.c games/gta6/01.002.001/game.c",
     "games/games.c $(GAME_C)",
@@ -102,15 +103,19 @@ test_v2 = "tests/host/gametab_gen_test.py switches/switches.def games/gta6/01.00
 if test_v2 not in makefile:
     raise SystemExit("Makefile: gametab generator test is not bound to the 01.002.001 profile")
 
-# Add a mandatory test for version/title dispatch from PR #281.
-version_gate = "$(BUILD)/host/post_test.ok $(BUILD)/host/send_test.ok $(BUILD)/host/rest_test.ok"
-if makefile.count(version_gate) != 1:
-    raise SystemExit("Makefile: host test gate insertion point not found")
-makefile = makefile.replace(version_gate, version_gate + " $(BUILD)/host/versions_test.ok")
+# The version/title test may already be present from PR #281; add only what is missing.
+version_target = "$(BUILD)/host/versions_test.ok"
 version_rule_anchor = "# FGNG's rows in the game's Settings menu: the loader side against a stand-in game"
-if makefile.count(version_rule_anchor) != 1:
-    raise SystemExit("Makefile: versions_test rule insertion point not found")
-version_rule = """# One game at several versions and under several title IDs: real profiles and patch tables.
+version_rule_marker = "$(BUILD)/host/versions_test.ok: tests/host/versions_test.c"
+if version_target not in makefile:
+    version_gate = "$(BUILD)/host/post_test.ok $(BUILD)/host/send_test.ok $(BUILD)/host/rest_test.ok"
+    if makefile.count(version_gate) != 1:
+        raise SystemExit("Makefile: host test gate insertion point not found")
+    makefile = makefile.replace(version_gate, version_gate + " " + version_target)
+if version_rule_marker not in makefile:
+    if makefile.count(version_rule_anchor) != 1:
+        raise SystemExit("Makefile: versions_test rule insertion point not found")
+    version_rule = """# One game at several versions and under several title IDs: real profiles and patch tables.
 $(BUILD)/host/versions_test.ok: tests/host/versions_test.c $(PATCH_C) loader/place.c games/games.c $(GAME_C) $(SWITCH_SRC) \\
                                 $(wildcard loader/*.h common/*.h games/gta6/*/*.h)
 	@mkdir -p $(@D)
@@ -119,7 +124,9 @@ $(BUILD)/host/versions_test.ok: tests/host/versions_test.c $(PATCH_C) loader/pla
 	@touch $@
 
 """
-makefile = makefile.replace(version_rule_anchor, version_rule + version_rule_anchor)
+    makefile = makefile.replace(version_rule_anchor, version_rule + version_rule_anchor)
+if version_target not in makefile or version_rule_marker not in makefile:
+    raise SystemExit("Makefile: multi-version test is not both defined and mandatory")
 
 # Inject tests cover both profiles just as the loader does.
 makefile = makefile.replace(
