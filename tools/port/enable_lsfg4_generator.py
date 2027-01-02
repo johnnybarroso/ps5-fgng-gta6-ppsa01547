@@ -21,11 +21,11 @@ def replace_once(path, old, new):
 # Keep LSFG4-only targets (send/TLS and its additional host tests) intact.
 replace_once(
     "Makefile",
-    """PATCH_C    := loader/patch.c loader/xml.c games/patch_sets.c games/gta6/patches.c games/gta6/patches_gen.c \
+    """PATCH_C    := loader/patch.c loader/xml.c games/patch_sets.c games/gta6/patches.c games/gta6/patches_gen.c \\
               games/gta6/patches_vipatch.c games/gta6/patches_1003.c games/gta6/patches_vipatch_1003.c
-GAMETAB_C  := loader/gametab.c loader/reset.c games/gametabs.c games/gta6/gametab_gen.c \
+GAMETAB_C  := loader/gametab.c loader/reset.c games/gametabs.c games/gta6/gametab_gen.c \\
               games/gta6/1003/gametab_gen.c""",
-    """PATCH_C    := loader/patch.c loader/xml.c games/patch_sets.c games/gta6/01.002.001/patches.c games/gta6/01.002.001/patches_gen.c \
+    """PATCH_C    := loader/patch.c loader/xml.c games/patch_sets.c games/gta6/01.002.001/patches.c games/gta6/01.002.001/patches_gen.c \\
               games/gta6/01.002.001/patches_vipatch.c games/gta6/01.003.001/patches.c games/gta6/01.003.001/patches_gen.c
 GAMETAB_C  := loader/gametab.c loader/reset.c games/gametabs.c games/gta6/01.002.001/gametab_gen.c games/gta6/01.003.001/gametab_gen.c
 GAME_C     := games/gta6/01.002.001/game.c games/gta6/01.003.001/game.c""",
@@ -37,9 +37,9 @@ replace_once(
 )
 replace_once(
     "Makefile",
-    """$(BUILD)/host/pause_image_test.ok: tests/host/pause_image_test.py $(PAUSE_BINS) games/gta6/gametab.py tools/gen_pause_image.py \
+    """$(BUILD)/host/pause_image_test.ok: tests/host/pause_image_test.py $(PAUSE_BINS) games/gta6/gametab.py tools/gen_pause_image.py \\
                                    tools/gen_sunset.py tools/gen_font.py""",
-    """$(BUILD)/host/pause_image_test.ok: tests/host/pause_image_test.py $(PAUSE_BINS) games/gta6/01.002.001/gametab.py tools/gen_pause_image.py \
+    """$(BUILD)/host/pause_image_test.ok: tests/host/pause_image_test.py $(PAUSE_BINS) games/gta6/01.002.001/gametab.py tools/gen_pause_image.py \\
                                    tools/gen_sunset.py tools/gen_font.py""",
 )
 replace_once(
@@ -69,9 +69,9 @@ replace_once(
 )
 replace_once(
     "Makefile",
-    """$(BUILD)/$(1)/host/patch_test.ok: tests/host/patch_test.c $(PATCH_C) loader/place.c games/gta6/game.c $(SWITCH_SRC) \
+    """$(BUILD)/$(1)/host/patch_test.ok: tests/host/patch_test.c $(PATCH_C) loader/place.c games/gta6/game.c $(SWITCH_SRC) \\
                                   $(wildcard loader/*.h common/*.h games/gta6/*.h)""",
-    """$(BUILD)/$(1)/host/patch_test.ok: tests/host/patch_test.c $(PATCH_C) loader/place.c $(GAME_C) $(SWITCH_SRC) \
+    """$(BUILD)/$(1)/host/patch_test.ok: tests/host/patch_test.c $(PATCH_C) loader/place.c $(GAME_C) $(SWITCH_SRC) \\
                                   $(wildcard loader/*.h common/*.h games/gta6/*/*.h)""",
 )
 replace_once(
@@ -81,9 +81,9 @@ replace_once(
 )
 replace_once(
     "Makefile",
-    """$(BUILD)/$(1)/host/gametab_test.ok: tests/host/gametab_test.c $(GAMETAB_C) loader/preset.c $(PATCH_C) loader/place.c games/gta6/game.c $(SWITCH_SRC) \
+    """$(BUILD)/$(1)/host/gametab_test.ok: tests/host/gametab_test.c $(GAMETAB_C) loader/preset.c $(PATCH_C) loader/place.c games/gta6/game.c $(SWITCH_SRC) \\
                                     $(wildcard loader/*.h common/*.h) $(PAUSE_IMAGE_C)""",
-    """$(BUILD)/$(1)/host/gametab_test.ok: tests/host/gametab_test.c $(GAMETAB_C) loader/preset.c $(PATCH_C) loader/place.c $(GAME_C) $(SWITCH_SRC) \
+    """$(BUILD)/$(1)/host/gametab_test.ok: tests/host/gametab_test.c $(GAMETAB_C) loader/preset.c $(PATCH_C) loader/place.c $(GAME_C) $(SWITCH_SRC) \\
                                     $(wildcard loader/*.h common/*.h) $(PAUSE_IMAGE_C)""",
 )
 replace_once(
@@ -102,7 +102,7 @@ replace_once(
     """# FGNG's rows in the game's Settings menu: the loader side against a stand-in game
 define GAMETAB_TEST""",
     """# One game at several versions and under several title IDs: real profiles and patch tables.
-$(BUILD)/host/versions_test.ok: tests/host/versions_test.c $(PATCH_C) loader/place.c games/games.c $(GAME_C) $(SWITCH_SRC) \
+$(BUILD)/host/versions_test.ok: tests/host/versions_test.c $(PATCH_C) loader/place.c games/games.c $(GAME_C) $(SWITCH_SRC) \\
                                 $(wildcard loader/*.h common/*.h games/gta6/*/*.h)
 	@mkdir -p $(@D)
 	$(HOSTCC) -O1 -g $(WARN) -o $(@:.ok=) tests/host/versions_test.c $(PATCH_C) loader/place.c games/games.c $(GAME_C) $(COMMON_C)
@@ -115,9 +115,9 @@ define GAMETAB_TEST""",
 replace_once(
     "Makefile",
     """# graphics-titles.json> checks games/gta6/graphics_titles.py against it)
-$(BUILD)/host/gametab_gen_test.ok: tests/host/gametab_gen_test.py tools/gen_gametab.py games/gta6/gametab_gen.c \
-                                   games/gta6/gametab.py games/gta6/gametab_vipatch.py games/gta6/gametab_caves.S \
-                                   games/gta6/graphics_titles.py docs/GRAPHICS_TITLES.md \
+$(BUILD)/host/gametab_gen_test.ok: tests/host/gametab_gen_test.py tools/gen_gametab.py games/gta6/gametab_gen.c \\
+                                   games/gta6/gametab.py games/gta6/gametab_vipatch.py games/gta6/gametab_caves.S \\
+                                   games/gta6/graphics_titles.py docs/GRAPHICS_TITLES.md \\
                                    games/gta6/patches_gen.c games/gta6/patches_vipatch.c switches/switches.def
 	@mkdir -p $(@D)
 	$(PY) tests/host/gametab_gen_test.py switches/switches.def games/gta6 games/gta6/gametab_gen.c
@@ -127,9 +127,9 @@ $(BUILD)/host/gametab_gen_test.ok: tests/host/gametab_gen_test.py tools/gen_game
 gen-gametab:
 	$(PY) tools/gen_gametab.py switches/switches.def games/gta6 games/gta6/gametab_gen.c""",
     """# graphics-titles.json> checks games/gta6/01.002.001/graphics_titles.py against it)
-$(BUILD)/host/gametab_gen_test.ok: tests/host/gametab_gen_test.py tools/gen_gametab.py games/gta6/01.002.001/gametab_gen.c \
-                                   games/gta6/01.002.001/gametab.py games/gta6/01.002.001/gametab_vipatch.py games/gta6/01.002.001/gametab_caves.S \
-                                   games/gta6/01.002.001/graphics_titles.py docs/GRAPHICS_TITLES.md \
+$(BUILD)/host/gametab_gen_test.ok: tests/host/gametab_gen_test.py tools/gen_gametab.py games/gta6/01.002.001/gametab_gen.c \\
+                                   games/gta6/01.002.001/gametab.py games/gta6/01.002.001/gametab_vipatch.py games/gta6/01.002.001/gametab_caves.S \\
+                                   games/gta6/01.002.001/graphics_titles.py docs/GRAPHICS_TITLES.md \\
                                    games/gta6/01.002.001/patches_gen.c games/gta6/01.002.001/patches_vipatch.c switches/switches.def
 	@mkdir -p $(@D)
 	$(PY) tests/host/gametab_gen_test.py switches/switches.def games/gta6/01.002.001 games/gta6/01.002.001/gametab_gen.c
@@ -142,9 +142,9 @@ gen-gametab:
 )
 replace_once(
     "Makefile",
-    """$(BUILD)/$(1)/host/life_test.ok: tests/host/life_test.c $(LIFE_C) loader/life.h loader/inject.h games/gta6/game.c \
+    """$(BUILD)/$(1)/host/life_test.ok: tests/host/life_test.c $(LIFE_C) loader/life.h loader/inject.h games/gta6/game.c \\
                                  loader/preset.c loader/preset.h $(wildcard common/*.h) $(SWITCH_SRC)""",
-    """$(BUILD)/$(1)/host/life_test.ok: tests/host/life_test.c $(LIFE_C) loader/life.h loader/inject.h games/gta6/01.002.001/game.c \
+    """$(BUILD)/$(1)/host/life_test.ok: tests/host/life_test.c $(LIFE_C) loader/life.h loader/inject.h games/gta6/01.002.001/game.c \\
                                  loader/preset.c loader/preset.h $(wildcard common/*.h) $(SWITCH_SRC)""",
 )
 replace_once(
