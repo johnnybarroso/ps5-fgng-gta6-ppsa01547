@@ -23,6 +23,11 @@ if src.count("</style>") != 1 or src.count("</body>") != 1:
     raise SystemExit("unexpected upstream web/index.html structure")
 
 css = r"""
+/* FGNG community credits and updater */
+#fgng-credits .credits-list { margin:0; padding:.85rem 1.2rem 1rem 2.2rem; }
+#fgng-credits .credits-list li { padding:.22rem 0; }
+#fgng-credits .credits-list a { color:var(--gold); text-decoration:none; }
+#fgng-credits .credits-list a:hover { text-decoration:underline; }
 /* FGNG community updater */
 #fgng-updater .update-meta { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; padding:.9rem 1rem; }
 #fgng-updater .update-meta div { min-width:0; }
@@ -34,6 +39,19 @@ css = r"""
 #fgng-updater .update-status.good { color:var(--gold); }
 #fgng-updater .update-note { padding:0 1rem .9rem; margin:0; color:var(--dim); font-size:.8rem; }
 #fgng-updater button:disabled { opacity:.55; cursor:wait; }
+"""
+credits = r"""
+  <section id="fgng-credits">
+    <h2>Credits</h2>
+    <div class="card">
+      <ul class="credits-list">
+        <li><a href="https://github.com/johnnybarroso" target="_blank" rel="noopener noreferrer">Johnny Barroso</a> — community integration</li>
+        <li><a href="https://github.com/Swordpdf" target="_blank" rel="noopener noreferrer">Swordpdf</a> — original FGNG project and LSFG4 backend</li>
+        <li><a href="https://github.com/bsk193" target="_blank" rel="noopener noreferrer">bsk193</a> — original FGNG project and LSFG4 backend</li>
+        <li><a href="https://github.com/jamesst20" target="_blank" rel="noopener noreferrer">jamesst20</a> — GTA VI multi-version profile architecture</li>
+      </ul>
+    </div>
+  </section>
 """
 panel = r"""
   <section id="fgng-updater">
@@ -246,10 +264,14 @@ js = r"""
 """
 src = src.replace("</style>", css + "\n</style>", 1)
 panel = panel.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
-list_end = '  </section>\n</div>\n  <section id="s-files">'
-if src.count(list_end) != 1:
-    raise SystemExit("unexpected FGNG settings list structure; cannot place updater card beside Credits")
-src = src.replace(list_end, '  </section>\n' + panel + '\n</div>\n  <section id="s-files">', 1)
+list_anchor = '  <div id="list"></div>\n  <section id="s-files">'
+if src.count(list_anchor) != 1:
+    raise SystemExit("unexpected FGNG web layout; expected one settings list followed by Console files")
+src = src.replace(
+    list_anchor,
+    '  <div id="list"></div>\n' + credits + '\n' + panel + '\n  <section id="s-files">',
+    1,
+)
 js = js.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
 src = src.replace("</body>", js + "\n</body>", 1)
 HTML.write_text(src, encoding="utf-8")
