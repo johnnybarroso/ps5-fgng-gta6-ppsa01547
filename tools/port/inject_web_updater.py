@@ -37,7 +37,7 @@ css = r"""
 """
 panel = r"""
   <section id="fgng-updater">
-    <h2>FGNG updater</h2>
+    <h2>FGNG Updater</h2>
     <div class="card">
       <div class="update-meta">
         <div><small>Installed community build</small><b id="fgng-installed">__FGNG_CURRENT_VERSION__</b></div>
@@ -48,7 +48,7 @@ panel = r"""
         <button class="act" id="fgng-check" type="button">Check for updates</button>
         <button class="act" id="fgng-download" type="button" hidden>Download update</button>
       </div>
-      <p class="update-note">Automatic checks run when this page opens, when you return to it, and hourly while it stays open. No background polling runs after this page is closed. The updater downloads the ELF and verifies its SHA-256 checksum. It does not upload or load payloads. Before replacing your current ELF, keep a backup. After downloading, upload the new ELF in Payload Manager, reload the FGNG payload, and restart GTA VI. Only use this build with the game profile shown above.</p>
+      <p class="update-note">Automatic checks run when this page opens, when you return to it, hourly while it stays open, and when GTA VI starts while this page is open and active. If a compatible update is found at game start, this page asks whether to download it. The updater verifies the ELF SHA-256 checksum but does not install or reload payloads. After downloading, back up the current ELF, install the new file through Payload Manager, reload FGNG, and restart GTA VI. Only use this build with the game profile shown above.</p>
     </div>
   </section>
 """
@@ -64,7 +64,7 @@ js = r"""
   const MANIFEST_URL = RAW_BASE + "manifest.json";
   const $u = (id) => document.getElementById(id);
   const status = $u("fgng-update-status"), check = $u("fgng-check"), download = $u("fgng-download");
-  let candidate = null, checking = false, lastCheck = 0;
+  let candidate = null, checking = false, lastCheck = 0, promptAfterCheck = false;
 
   function say(message, kind) {
     status.textContent = message;
@@ -106,6 +106,10 @@ js = r"""
       throw new Error("Update manifest download URL is not the approved CORS-enabled asset");
     return expectedUrl;
   }
+  function shouldPromptForGameStart(previousState, nextState, observedWaiting) {
+    const active = nextState === "starting" || nextState === "running" || nextState === "paused" || nextState === "unlocked";
+    return Boolean(observedWaiting) && previousState === "waiting-for-game" && active;
+  }
   function hex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join(""); }
   function sha256(input) {
     const K = [
@@ -145,8 +149,8 @@ js = r"""
     h.forEach((v,i)=>od.setUint32(i*4,v,false));
     return hex(out);
   }
-  async function checkUpdates(force) {
-    if (checking) return;
+  async function checkUpdates(force, promptIfAvailable) {
+    if (checking) { if (promptIfAvailable) promptAfterCheck = true; return; }
     const now=Date.now();
     if (!force && now-lastCheck < 5*60*1000) return;
     checking=true; check.disabled=true; download.hidden=true; candidate=null;
@@ -172,6 +176,7 @@ js = r"""
       delete match.digest;
       lastCheck=now;
       if (compareVersion(match.version,CURRENT)<=0) {
+        promptAfterCheck = false;
         say("FGNG is up to date ("+CURRENT+"). Latest compatible release: "+match.version+".","good");
         return;
       }
@@ -181,15 +186,19 @@ js = r"""
       candidate=match;
       say("New compatible FGNG release available: "+match.version+". Review and download it when ready.","good");
       download.hidden=false;
-    } catch(e) { say("Update check failed: "+(e.message || e), "bad"); }
+      const askNow = Boolean(promptIfAvailable || promptAfterCheck);
+      promptAfterCheck = false;
+      if (askNow) void downloadUpdate(true);
+    } catch(e) { promptAfterCheck=false; say("Update check failed: "+(e.message || e), "bad"); }
     finally { checking=false; check.disabled=false; }
   }
-  async function downloadUpdate() {
+  async function downloadUpdate(fromGameStart) {
     if (!candidate) return;
     const p=candidate;
-    if (!confirm("Nova versão do FGNG disponível: "+p.version+". Deseja baixar agora?")) {
-      say("Update skipped. Your current version remains unchanged.");
-      download.hidden=true; return;
+    const promptText = "New compatible FGNG version: "+p.version+".\n\nDo you want to download it now? The ELF must still be installed manually through Payload Manager.";
+    if (!confirm(promptText)) {
+      say("Update skipped. Your current version remains unchanged. You can still download it from this card.");
+      return;
     }
     download.disabled=true; check.disabled=true;
     try {
@@ -209,9 +218,27 @@ js = r"""
     } catch(e) { say("Update download failed: "+(e.message || e), "bad"); }
     finally { download.disabled=false; check.disabled=false; }
   }
-  check.addEventListener("click",()=>checkUpdates(true));
-  download.addEventListener("click",downloadUpdate);
-  checkUpdates(false);
+  check.addEventListener("click",()=>checkUpdates(true, false));
+  download.addEventListener("click",()=>downloadUpdate(false));
+  const originalTake = window.take;
+  if (typeof originalTake === "function") {
+    let lastGameState = null, observedWaiting = false, promptedThisStart = false;
+    window.take = function(j) {
+      if (j && typeof j.game === "string") {
+        const nextState = j.game;
+        if (nextState === "waiting-for-game") {
+          observedWaiting = true;
+          promptedThisStart = false;
+        } else if (!promptedThisStart && shouldPromptForGameStart(lastGameState, nextState, observedWaiting)) {
+          promptedThisStart = true;
+          void checkUpdates(true, true);
+        }
+        lastGameState = nextState;
+      }
+      return originalTake.call(this, j);
+    };
+  }
+  checkUpdates(false, false);
   setInterval(()=>checkUpdates(false),60*60*1000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden) checkUpdates(false);});
 })();
@@ -219,7 +246,10 @@ js = r"""
 """
 src = src.replace("</style>", css + "\n</style>", 1)
 panel = panel.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
-src = src.replace('<footer id="foot"></footer>', panel + '\n<footer id="foot"></footer>', 1)
+const listEnd = '  </div>\n  <section id="s-files">';
+if (src.split(listEnd).length - 1 !== 1)
+    raise SystemExit("unexpected FGNG settings list structure; cannot place updater card beside Credits");
+src = src.replace(listEnd, panel + "\n" + listEnd, 1)
 js = js.replace("__FGNG_CURRENT_VERSION__", CURRENT_VERSION)
 src = src.replace("</body>", js + "\n</body>", 1)
 HTML.write_text(src, encoding="utf-8")
