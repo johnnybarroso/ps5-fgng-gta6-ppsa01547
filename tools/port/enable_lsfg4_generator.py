@@ -399,6 +399,41 @@ replace_once(
 )
 
 # switches.def is the source of truth for both generated in-game settings tables.
+# Add a read-only Credits section at the top of the existing FGNG Settings web interface.
+# This is documentation only: it creates no switch, control, or extra tab.
+replace_once(
+    "web/index.html",
+    '<div id="list"></div>',
+    """<div id="list">
+  <section id="s-credits">
+    <h2>Credits</h2>
+    <div class="card">
+      <div class="row">
+        <div class="top"><div class="name">Johnny Barroso <small>Community integration · @johnnybarroso</small></div></div>
+        <p class="desc">Integrated the GTA VI multi-version architecture with the LSFG4 backend; integrated the Generator selector; adapted the web interface; handled package integration and documentation; created automated build and validation workflows; and performed QA on real PS5 hardware.</p>
+      </div>
+      <div class="row">
+        <div class="top"><div class="name"><a href="https://github.com/Swordpdf" target="_blank" rel="noopener" style="color:var(--mark)">Swordpdf</a> <small>Original FGNG project</small></div></div>
+        <p class="desc">Created the original FGNG project and its main system architecture.</p>
+      </div>
+      <div class="row">
+        <div class="top"><div class="name"><a href="https://github.com/bsk193" target="_blank" rel="noopener" style="color:var(--mark)">bsk193</a> <small>LSFG4 backend</small></div></div>
+        <p class="desc">Developed the LSFG4 backend integrated by this community port.</p>
+      </div>
+      <div class="row">
+        <div class="top"><div class="name"><a href="https://github.com/jamesst20" target="_blank" rel="noopener" style="color:var(--mark)">jamesst20</a> <small>GTA VI profile and multi-version architecture</small></div></div>
+        <p class="desc">Developed the GTA VI profile and multi-version architecture, including <a href="https://github.com/Swordpdf/ps5-fgng/pull/279" target="_blank" rel="noopener" style="color:var(--mark)">PR #279</a> and <a href="https://github.com/Swordpdf/ps5-fgng/pull/281" target="_blank" rel="noopener" style="color:var(--mark)">PR #281</a>.</p>
+      </div>
+    </div>
+  </section>
+</div>""",
+)
+replace_once(
+    "web/index.html",
+    "  const used = new Set();\\n  T.sections.forEach((sec) => {",
+    "  const used = new Set();\\n  nav($(\\"s-credits\\"), \\"Credits\\");\\n  T.sections.forEach((sec) => {",
+)
+
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
 for version in ("01.002.001", "01.003.001"):
     game_dir = Path("games/gta6") / version
