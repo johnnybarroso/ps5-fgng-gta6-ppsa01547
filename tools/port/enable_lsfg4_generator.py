@@ -287,7 +287,7 @@ replace_once(
     """        const struct ng_gametab_row *r = &T->row[i];
         if (r->offset == 0xffffu) {
             if (strncmp(r->name, "credit_", 7) || r->min != 0 || r->max != 0 || r->bytes != 4 ||
-                r->restart || r->list || r->values || (r->dflt && dflt_of(r->name) != 0.0))
+                r->restart || r->list || r->values || !r->keep || (r->dflt && dflt_of(r->name) != 0.0))
                 return 0;
             continue;
         }
@@ -307,13 +307,38 @@ replace_once(
         if (r->offset == 0xffffu) {
             information++;
             wrong += strncmp(r->name, "credit_", 7) != 0 || r->min != 0 || r->max != 0 || r->bytes != 4 ||
-                     r->restart || r->list || r->values;
+                     r->restart || r->list || r->values || !r->keep;
             continue;
         }
         const struct ng_switch_row *s = switch_row(r->name);
         wrong += !s || s->offset != r->offset;
     }
     EXPECT(wrong == 0 && information == 4);""",
+)
+# Informational Credits rows are not settings and must not participate in Restore Default/All.
+replace_once(
+    "tools/gen_gametab.py",
+    '        r["keep"] = r["name"] in keeps',
+    '        r["keep"] = r["name"] in keeps or bool(r.get("info"))',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    """    expect({row["name"] for row in rows if row["keep"]} == set(game["RESTORE_KEEPS"]),
+           "the rows the game never resets (struct ng_gametab_row keep): RESTORE_KEEPS, the Preset among them")""",
+    """    informational = {row["name"] for row in rows if row.get("info")}
+    never_reset = set(game["RESTORE_KEEPS"]) | informational
+    expect({row["name"] for row in rows if row["keep"]} == never_reset,
+           "the rows the game never resets, including informational Credits rows")""",
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'expect(r["no_reset"] == (row["name"] in game["RESTORE_KEEPS"]) == bool(row["keep"]) and r["default"] == w["row_default"] and',
+    'expect(r["no_reset"] == (row["name"] in never_reset) == bool(row["keep"]) and r["default"] == w["row_default"] and',
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    '    EXPECT(keeps == 6 && row("preset")->keep && row("auto_launch")->keep && row("web")->keep && row("web_qr")->keep &&',
+    '    EXPECT(keeps == 10 && row("preset")->keep && row("auto_launch")->keep && row("web")->keep && row("web_qr")->keep &&',
 )
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
