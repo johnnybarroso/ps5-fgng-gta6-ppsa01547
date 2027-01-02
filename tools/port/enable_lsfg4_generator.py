@@ -572,6 +572,18 @@ replace_once(
         rows.append(dict(name=name, cls=cls, default=int(default), min=int(low), max=int(high),""",
 )
 
+# Four fixed Credits rows are real internal switches in both builds; update the host table counts.
+replace_once(
+    "tests/host/switch_test.c",
+    "EXPECT(ng_switch_count == 92)",
+    "EXPECT(ng_switch_count == 96)",
+)
+replace_once(
+    "tests/host/switch_test.c",
+    "EXPECT(ng_switch_count == 76)",
+    "EXPECT(ng_switch_count == 80)",
+)
+
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
 for version in ("01.002.001", "01.003.001"):
     game_dir = Path("games/gta6") / version
