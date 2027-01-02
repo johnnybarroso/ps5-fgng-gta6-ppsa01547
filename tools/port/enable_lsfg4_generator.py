@@ -535,6 +535,19 @@ NG_INFO(credit_jamesst20, "jamesst20", "Contributed GTA VI multi-version profile
 
 # Teach the native menu generator about immutable informational rows.
 replace_once(
+    "switches/switches.def",
+    """#ifndef NG_SECTION
+#define NG_SECTION(id, title)
+#endif""",
+    """#ifndef NG_SECTION
+#define NG_SECTION(id, title)
+#endif
+#ifndef NG_INFO
+#define NG_INFO(name, label, text)
+#endif""",
+)
+
+replace_once(
     "tools/gen_gametab.py",
     "MENU = re.compile(r'^NG_MENU\\(\\s*(\\w+)\\s*,\\s*\"([^\"]*)\"\\s*,\\s*\"([^\"]*)\"\\s*,\\s*\"([^\"]*)\"\\s*,\\s*(LIVE|START)\\s*\\)\\s*$')",
     "MENU = re.compile(r'^NG_MENU\\(\\s*(\\w+)\\s*,\\s*\"([^\"]*)\"\\s*,\\s*\"([^\"]*)\"\\s*,\\s*\"([^\"]*)\"\\s*,\\s*(LIVE|START)\\s*\\)\\s*$')\nINFO = re.compile(r'^NG_INFO\\(\\s*(\\w+)\\s*,\\s*\"([^\"]*)\"\\s*,\\s*\"([^\"]*)\"\\s*\\)$')",
