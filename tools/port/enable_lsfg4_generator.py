@@ -16,6 +16,70 @@ def replace_once(path, old, new):
         raise SystemExit(f"{path}: expected exactly one target, found {count}: {old!r}")
     p.write_text(s.replace(old, new), encoding="utf-8")
 
+# Resolve the overlapping GTA VI multi-title change against the newer LSFG4 main base.
+# The upstream LSFG4 line added title_more[3]; GTA VI 01.003.001 needs one profile to serve
+# PPSA01547 and PPSA38500. Use the PR #281 title_ids array and keep the newer build_of logic.
+replace_once(
+    "common/ng_game.h",
+    """    const char *title_id;  /* how the system names the game, for example "PPSA38500" */
+    const char *title_more[3]; /* further title IDs the same program is sold under (another region, another edition):
+                                * the profile's addresses are tried for them too, each checked before a write. NULL ends */""",
+    """    /* Every title ID whose program at this profile's version is the same executable. NULL ends the list. */
+    const char *title_ids[NG_GAME_TITLES];""",
+)
+replace_once(
+    "loader/inject.c",
+    "static char other_logged[16], build_logged[16]; /* the last title ID and game version named in the black box */",
+    "static char other_logged[16], build_logged[16], found_title[16]; /* the last title ID and game version named in the black box */",
+)
+replace_once(
+    "loader/inject.c",
+    """        if (!closing && strstr(ki->ki_comm, "eboot") && sceKernelGetAppInfo(ki->ki_pid, &info) == 0)
+            for (unsigned g = 0; g < ng_game_count; g++) {
+                const int more = sizeof ng_games[g]->title_more / sizeof ng_games[g]->title_more[0];
+                for (int k = -1; k < more; k++) { /* title_id, then title_more */
+                    const char *title = k < 0 ? ng_games[g]->title_id : ng_games[g]->title_more[k];
+                    if (!title)
+                        break;
+                    /* the title is looked for anywhere in the record: its layout differs between firmwares */
+                    const size_t n = strlen(title);
+                    for (size_t o = 0; o + n <= sizeof info; o++)
+                        if (!memcmp((const char *)&info + o, title, n)) {
+                            found = ki->ki_pid;
+                            *game = ng_games[g];
+                            if (k >= 0 && strcmp(other_logged, title)) {
+                                snprintf(other_logged, sizeof other_logged, "%s", title);
+                                ng_bb("the game runs under title ID %s (pid %d): %s's addresses, each checked before a write",
+                                      title, (int)ki->ki_pid, ng_games[g]->title_id);
+                            }
+                        }
+                }
+            }""",
+    """        if (!closing && strstr(ki->ki_comm, "eboot") && sceKernelGetAppInfo(ki->ki_pid, &info) == 0)
+            for (unsigned g = 0; g < ng_game_count; g++)
+                for (unsigned k = 0; k < NG_GAME_TITLES && ng_games[g]->title_ids[k]; k++) {
+                    const char *title = ng_games[g]->title_ids[k];
+                    /* the title is looked for anywhere in the record: its layout differs between firmwares */
+                    const size_t n = strlen(title);
+                    for (size_t o = 0; o + n <= sizeof info; o++)
+                        if (!memcmp((const char *)&info + o, title, n)) {
+                            found = ki->ki_pid;
+                            *game = ng_games[g];
+                            snprintf(found_title, sizeof found_title, "%s", title);
+                            if (k > 0 && strcmp(other_logged, title)) {
+                                snprintf(other_logged, sizeof other_logged, "%s", title);
+                                ng_bb("the game runs under title ID %s (pid %d): %s's addresses, each checked before a write",
+                                      title, (int)ki->ki_pid, ng_games[g]->title_ids[0]);
+                            }
+                        }
+                }""",
+)
+replace_once(
+    "loader/inject.c",
+    'if (strcmp(v->title_id, game->title_id) || !v->register_stub || rd(pid, base + v->register_stub, jump, 6) != 0)',
+    'if (!ng_game_has_title(v, found_title) || !v->register_stub || rd(pid, base + v->register_stub, jump, 6) != 0)',
+)
+
 replace_once(
     "switches/switches.def",
     'NG_SWITCH(generator,   USER,  0, 0,   1, 0, "Generator: 0 = MOTION, 1 = FSR3")',
