@@ -75,7 +75,7 @@ If the pack is missing, invalid or incompatible, LSFG4 cannot run. See the guide
 - **Community integration — Johnny Eugênio ([@johnnybarroso](https://github.com/johnnybarroso)):** integration of the upstream multi-version architecture with the LSFG4 backend; source reconciliation, generator integration, web interface adaptation, package handling, documentation, automated build/validation workflows and real-hardware QA.
 
 This repository does not claim authorship of the original FGNG engine, the upstream LSFG4 backend or jamesst20's multi-version architecture. The community contribution is the integration of those components.
-A compact credit line appears in the original FGNG Settings tab, appended to the Generator description without replacing its original text; the full attribution and contribution details are listed above.
+The read-only Credits section is displayed at the top of the existing FGNG Settings web interface. It adds no tab and no configurable option. The native in-game settings rows are left unchanged; the port does not create fake settings to display attribution.
 
 ## Upstream references
 
