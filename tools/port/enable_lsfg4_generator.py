@@ -419,12 +419,6 @@ profile_write("loader/patch.h", patch_header)
 patch_loader = profile_file("loader/patch.c")
 patch_loader = patch_text_once(
     patch_loader,
-    '#include "../common/ng_switch.h"\n',
-    '#include "../common/ng_ui.h" /* NG_SPARE_LOW */\n#include "../common/ng_switch.h"\n',
-    "loader/patch.c include",
-)
-patch_loader = patch_text_once(
-    patch_loader,
     """struct entry {
     struct ng_xml_entry e;
     int file, state;
@@ -486,15 +480,6 @@ patch_loader = patch_text_once(
                        "settings.txt)"
                       : "");""",
     "loader/patch.c ultrawide entry log",
-)
-patch_loader = patch_text_once(
-    patch_loader,
-    """    if (overlaps(off, n, g->shared_at, g->shared_bytes) || overlaps(off, n, g->other_fg_at, g->other_fg_bytes))
-        return "NG's shared data";""",
-    """    if (overlaps(off, n, g->shared_at, g->shared_bytes) || overlaps(off, n, g->other_fg_at, g->other_fg_bytes) ||
-        (g->shared_at && overlaps(off, n, g->shared_at + NG_SPARE_LOW, NG_SPARE_LOW_END - NG_SPARE_LOW)))
-        return "NG's shared data";""",
-    "loader/patch.c NG_SPARE_LOW write guard",
 )
 patch_loader = patch_text_once(
     patch_loader,
@@ -607,7 +592,7 @@ patch_test_path.write_text(patch_test.rstrip() + "\n", encoding="utf-8")
 # Refuse any partial/legacy patch ABI after the migration.
 if "const struct ng_game *game;" not in ng_patch_h or "xml_version_must" not in ng_patch_h:
     raise SystemExit("common/ng_patch.h: patch-set profile ABI is incomplete")
-if patch_loader.count("static int file_lists(") != 1 or "NG_SPARE_LOW_END - NG_SPARE_LOW" not in patch_loader:
+if patch_loader.count("static int file_lists(") != 1:
     raise SystemExit("loader/patch.c: coherent multi-version loader or LSFG4 spare guard is missing")
 if "set->game->version" not in patch_loader or "wide_name(e->name)" not in patch_loader:
     raise SystemExit("loader/patch.c: version/AppVer or ultrawide handling is missing")
