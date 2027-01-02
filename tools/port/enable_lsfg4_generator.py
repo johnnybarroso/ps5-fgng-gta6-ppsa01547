@@ -5,6 +5,7 @@ Run after the LSFG4 + GTA VI multi-version source merge. The web settings page a
 the in-game menu are both generated from switches/switches.def.
 """
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -753,6 +754,24 @@ replace_once(
     '"the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles"',
     '"the 52 rows: 17 Steppers with names, 9 numbers or fixed information rows, the rest toggles"',
 )
+
+# Normalize the old LSFG4 GTA VI profile shape after the PR #281 folder split.
+# The merge keeps the LSFG4-side title_id/title_more initializer in the renamed 01.002.001 file;
+# the version-folder model uses title_ids[] and the 01.003.001 profile has its own explicit IDs.
+for version in ("01.002.001", "01.003.001"):
+    profile = Path("games/gta6") / version / "game.c"
+    source = profile.read_text(encoding="utf-8")
+    if ".title_id =" in source or ".title_more =" in source:
+        source, count = re.subn(
+            r'(?m)^([ \\t]*)\\.title_id[ \\t]*=[ \\t]*("[^"]+"),[ \\t]*\\r?\\n'
+            r'(?:[ \\t]*\\.title_more[ \\t]*=[ \\t]*\\{[^}]*\\},[ \\t]*\\r?\\n)?',
+            r'\\1.title_ids = { \\2 },\\n',
+            source,
+            count=1,
+        )
+        if count != 1 or ".title_id =" in source or ".title_more =" in source:
+            raise SystemExit(f"{profile}: could not normalize legacy title_id/title_more initializer")
+        profile.write_text(source, encoding="utf-8")
 
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
 for version in ("01.002.001", "01.003.001"):
