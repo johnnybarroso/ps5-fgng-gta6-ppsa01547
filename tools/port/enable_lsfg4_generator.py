@@ -333,18 +333,22 @@ for folder_version, allowed_versions in allowed_versions_by_folder.items():
     if written_versions != [folder_version]:
         raise SystemExit(f"{profile}: expected exactly [{folder_version}], found {written_versions}")
 
-# Restore the LSFG4 1.0.1 512 MiB budget reduction and known VI-Patch reservations
-# on the newly split 01.003.001 profile. Keep PR #281's version-specific marks and layout.
-replace_once(
-    "games/gta6/01.002.001/game.c",
-    "    .budget_lowered = 0x145c00000ull,",
-    "    .budget_lowered = 0x165c00000ull,",
-)
-replace_once(
-    "games/gta6/01.003.001/game.c",
-    "    .budget_lowered = 0x145c00000ull,",
-    "    .budget_lowered = 0x165c00000ull,",
-)
+# Restore/retain the LSFG4 1.0.1 512 MiB budget reduction on both version profiles.
+for budget_profile in ("01.002.001", "01.003.001"):
+    budget_path = Path("games/gta6") / budget_profile / "game.c"
+    budget_source = budget_path.read_text(encoding="utf-8")
+    pr_budget = "    .budget_lowered = 0x145c00000ull,"
+    lsfg_budget = "    .budget_lowered = 0x165c00000ull,"
+    if lsfg_budget in budget_source:
+        if budget_source.count(lsfg_budget) != 1:
+            raise SystemExit(f"{budget_path}: duplicated LSFG4 budget initializer")
+    elif budget_source.count(pr_budget) == 1:
+        budget_source = budget_source.replace(pr_budget, lsfg_budget, 1)
+        budget_path.write_text(budget_source, encoding="utf-8")
+    else:
+        raise SystemExit(f"{budget_path}: expected the PR or LSFG4 budget initializer exactly once")
+
+# Restore known VI-Patch memory reservations on the newly split 01.003.001 profile.
 replace_once(
     "games/gta6/01.003.001/game.c",
     "    .pad_known = { { 0, 0 } },",
