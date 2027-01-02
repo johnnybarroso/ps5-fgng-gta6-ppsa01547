@@ -20,12 +20,12 @@ def replace_once(path, old, new):
 replace_once(
     "switches/switches.def",
     'NG_SWITCH(generator,   USER,  0, 0,   1, 0, "Generator: 0 = MOTION, 1 = FSR3")',
-    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "MOTION is the original FGNG method; FSR3 uses AMD optical flow; LOSSLESS uses Lossless Scaling Frame Generation 4.0. Generate lsfg4.ngp from your own Lossless Scaling 4.0 installation and copy it to /data/ps5-fg-ng/. If missing or unusable, LOSSLESS falls back to MOTION.")',
+    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "Generator: 0 = MOTION, 1 = FSR3")',
 )
 replace_once(
     "switches/switches.def",
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
-    """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time. Credits: Swordpdf, bsk193, jamesst20, Johnny Eugenio.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
 replace_once(
     "switches/switches.def",
@@ -81,26 +81,19 @@ replace_once(
 
 
 
-# Give Generator the probed three-option list previously used by HUD. HUD
-# remains a named numeric row; all other in-game Stepper mappings stay unchanged.
+# Keep Generator as a numeric row: the original borrowed list has only two options.
+# HUD keeps its original three-option list. The generated description names all Generator values.
 for version in ("01.002.001", "01.003.001"):
     p = Path("games/gta6") / version / "gametab.py"
     src = p.read_text(encoding="utf-8")
-    # Move one trailing base row into the reserved menu block to free the small
-    # game-image text allocation needed by the third option name.
     if src.count("BASE_ROWS = 18") != 1:
-        raise SystemExit(f"{p}: expected the known 18-row base layout")
-    src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 17")
-    old = '"generator": 0x2DB6307E, "mode":'
-    new = '"generator": 0x12CE3FA6, "mode":'
+        raise SystemExit(f"{p}: expected the original 18-row base layout")
+    old = '"generator": 0x2DB6307E, '
     if src.count(old) != 1:
         raise SystemExit(f"{p}: cannot locate Generator borrowed-list mapping")
-    src = src.replace(old, new)
-    old = '"hud": 0x12CE3FA6'
-    if src.count(old) != 1:
-        raise SystemExit(f"{p}: cannot locate HUD borrowed-list mapping")
-    src = src.replace(old + ", ", "")
+    src = src.replace(old, "")
     p.write_text(src, encoding="utf-8")
+
 
 replace_once(
     "tests/host/gametab_test.c",
@@ -144,107 +137,16 @@ src = src.replace(old, new)
 p.write_text(src, encoding="utf-8")
 
 
-# The three-option Generator takes the verified HUD list; HUD itself stays a
-# numeric row. Keep the host models aligned with that one-for-one reassignment.
+# Generator is intentionally numeric: its three labels remain in its description.
 replace_once(
     "tests/host/gametab_gen_test.py",
     '    "generator": (0x2DB6307E, ["MOTION", "FSR3"]),',
-    '    "generator": (0x12CE3FA6, ["MOTION", "FSR3", "LOSSLESS"]),',
+    "",
 )
-
 replace_once(
     "tests/host/gametab_gen_test.py",
     'NUMBER_ROWS = {"sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
-    'NUMBER_ROWS = {"hud": (0, 2), "sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '"the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles"',
-    '"the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles"',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 66',
-    'len(set(r["list"] for r in plain if r["list"])) == 17 and len(set(used)) == len(used) == 64',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '"one list per row, every option key once (66 options)"',
-    '"one list per row, every option key once (64 options)"',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '    "hud": (0x12CE3FA6, ["By the game\'s UI mark", "Always", "None"]),',
-    "",
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '"BORROW_ROWS: the eighteen named rows"',
-    '"BORROW_ROWS: the seventeen named rows"',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    'consts["list_texts"] == 66',
-    'consts["list_texts"] == 64',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    'len(m["table"]) - 66',
-    'len(m["table"]) - 64',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '"build: the 66 option texts counted"',
-    '"build: the 64 option texts counted"',
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\n',
-    '    { "generator", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "MOTION", "FSR3", "LOSSLESS" } },\n',
-)
-
-replace_once(    "tests/host/gametab_test.c",
-    '    { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game\'s UI mark", "Always", "None" } },\n',
-    "",
-)
-
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    'nb == game["BASE_ROWS"] == 18 and len(rows) > nb',
-    'nb == game["BASE_ROWS"] == 17 and len(rows) > nb',
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    '"the first 18 rows in the image, more in the block"',
-    '"the first 17 rows in the image, more in the block"',
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
-    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    "T->rows_base == 18 && T->rows > T->rows_base",
-    "T->rows_base == 17 && T->rows > T->rows_base",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    '"generator 0x2db6307e, "',
-    '"generator 0x12ce3fa6, "',
-)
-
-replace_once(
-    "tests/host/gametab_test.c",
-    '''        EXPECT(row("render")->values && row("render")->values[0] == 0 && row("generator")->values &&
-               row("generator")->values[0] == 0);''',
-    '''        EXPECT(row("render")->values && row("render")->values[0] == 0 &&
-               row("generator")->list == 0x12ce3fa6 && !row("generator")->values);''',
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    "text_object(0x57d214fa)",
-    "text_object(0x5b9b9e2d)",
+    'NUMBER_ROWS = {"generator": (0, 2), "sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
 )
 
 # Moving Game FPS Counter into Game Start puts three rows in the menu block before Game TAA.
