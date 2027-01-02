@@ -763,9 +763,9 @@ for version in ("01.002.001", "01.003.001"):
     source = profile.read_text(encoding="utf-8")
     if ".title_id =" in source or ".title_more =" in source:
         source, count = re.subn(
-            r'(?m)^([ \\t]*)\\.title_id[ \\t]*=[ \\t]*("[^"]+"),[ \\t]*\\r?\\n'
-            r'(?:[ \\t]*\\.title_more[ \\t]*=[ \\t]*\\{[^}]*\\},[ \\t]*\\r?\\n)?',
-            r'\\1.title_ids = { \\2 },\\n',
+            r'(?m)^([ \t]*)\.title_id[ \t]*=[ \t]*("[^"]+"),[ \t]*\r?\n'
+            r'(?:[ \t]*\.title_more[ \t]*=[ \t]*\{[^}]*\},[ \t]*\r?\n)?',
+            r'\1.title_ids = { \2 },\n',
             source,
             count=1,
         )
