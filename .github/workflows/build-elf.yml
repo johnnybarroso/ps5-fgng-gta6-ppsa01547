@@ -50,7 +50,10 @@ jobs:
           echo "GTA_PROFILE_HEAD=$(git rev-parse FETCH_HEAD)" | tee -a ../upstream-refs.txt
           git config user.name "GitHub Actions"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git merge --no-edit --no-ff FETCH_HEAD
+          # Prefer the newer Swordpdf LSFG4/main implementation for overlapping core files.
+          # Non-conflicting GTA VI profile additions are retained; follow-up checks restore
+          # any profile-specific registrations that the upstream side superseded.
+          git merge -X ours --no-edit --no-ff FETCH_HEAD
           git diff HEAD^ HEAD --stat > ../merge-stat.txt || true
           git diff HEAD^ HEAD --binary > ../upstream-merge.patch || true
       - name: Apply integration and test-baseline fixes
