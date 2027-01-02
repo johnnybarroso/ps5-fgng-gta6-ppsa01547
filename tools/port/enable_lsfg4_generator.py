@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Give LSFG4 its own Generator value without changing MOTION or FSR3.
 
-Run after the LSFG4 + GTA VI multi-version source merge. The web settings page and
-the in-game menu are both generated from switches/switches.def. The Generator description
-also carries the compact contributor attribution shown in GTA VI.
+Run after the LSFG4 + GTA VI multi-version source merge. The web settings page
+and in-game menu are generated from switches/switches.def. This integration adds a
+read-only Credits section to the existing FGNG Settings web interface.
 """
 from pathlib import Path
 import subprocess
