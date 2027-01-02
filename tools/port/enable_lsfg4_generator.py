@@ -320,7 +320,7 @@ for folder_version, allowed_versions in allowed_versions_by_folder.items():
     for block_start, block_end, block in reversed(updates):
         source = source[:block_start] + block + source[block_end:]
     profile.write_text(source, encoding="utf-8")
-    written_versions = re.findall(r'(?m)^[ \\t]*\\.version[ \\t]*=[ \\t]*"([^"]+)"[ \\t]*,', source)
+    written_versions = re.findall(r'(?m)^[ \t]*\.version[ \t]*=[ \t]*"([^"]+)"[ \t]*,', source)
     if written_versions != [folder_version]:
         raise SystemExit(f"{profile}: expected exactly [{folder_version}], found {written_versions}")
 
