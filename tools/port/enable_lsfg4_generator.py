@@ -336,6 +336,11 @@ for folder_version, allowed_versions in allowed_versions_by_folder.items():
 # Restore the LSFG4 1.0.1 512 MiB budget reduction and known VI-Patch reservations
 # on the newly split 01.003.001 profile. Keep PR #281's version-specific marks and layout.
 replace_once(
+    "games/gta6/01.002.001/game.c",
+    "    .budget_lowered = 0x145c00000ull,",
+    "    .budget_lowered = 0x165c00000ull,",
+)
+replace_once(
     "games/gta6/01.003.001/game.c",
     "    .budget_lowered = 0x145c00000ull,",
     "    .budget_lowered = 0x165c00000ull,",
@@ -560,10 +565,22 @@ patch_test = patch_test_path.read_text(encoding="utf-8")
 patch_test = patch_text_once(
     patch_test,
     "extern const struct ng_patch_set ng_patch_set_gta6, ng_patch_set_gta6_1003;",
-    "extern const struct ng_patch_set ng_patch_set_gta6;",
+    "extern const struct ng_patch_set ng_patch_set_gta6;\\nextern const struct ng_patch_set ng_patch_set_gta6_01_003_001;",
     "tests/host/patch_test.c patch-set declarations",
 )
-patch_test = patch_test.replace("extern const struct ng_game ng_game_gta6_1003;\n", "")
+patch_test = patch_text_once(
+    patch_test,
+    "extern const struct ng_game ng_game_gta6_1003;",
+    "extern const struct ng_game ng_game_gta6_01_003_001;",
+    "tests/host/patch_test.c V3 game declaration",
+)
+entry_macro = next((line for line in patch_test.splitlines() if line.startswith("#define ENTRY(name, lines)")), None)
+if not entry_macro:
+    raise SystemExit("tests/host/patch_test.c: ENTRY macro not found")
+entry_v3 = r"""#define ENTRY_V3(name, lines) "<Metadata Title=\\"t\\" Name=\\"" name "\\" AppVer=\\"01.003.001\\" AppElf=\\"eboot.bin\\"><PatchList>" lines "</PatchList></Metadata>\\n" """
+if "ENTRY_V3(name, lines)" not in patch_test:
+    patch_test = patch_test.replace(entry_macro, entry_macro + "\\n" + entry_v3.rstrip(), 1)
+
 v3_test_start = patch_test.find("    /* 01.003.001: its table has every patch of 01.002.001's under the same ID")
 if v3_test_start < 0:
     raise SystemExit("tests/host/patch_test.c: old V3 patch-table test block not found")
