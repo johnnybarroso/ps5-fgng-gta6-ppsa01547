@@ -138,23 +138,6 @@ jobs:
           node /tmp/fgng-updater-tests.js
           curl -sS -D - -o /dev/null -H 'Origin: https://example.com' 'https://raw.githubusercontent.com/johnnybarroso/ps5-fgng-gta6-ppsa01547/main/README.md' | grep -qi '^access-control-allow-origin: \*'
 
-      - name: Diagnose gametab_test under ASan and UBSan (non-gating)
-        working-directory: source
-        shell: bash
-        run: |
-          set -uo pipefail
-          for flavour in release debug; do
-            echo "===== ASan/UBSan gametab_test: ${flavour} ====="
-            flags=""
-            if [ "$flavour" = debug ]; then flags="-DNG_DEBUG_BUILD"; fi
-            set +e
-            HOSTCC="cc -fsanitize=address,undefined -fno-omit-frame-pointer" \\
-              make -B "build/${flavour}/host/gametab_test.ok" \\
-                DEF="${flags}" PY='python3 -I -X faulthandler' 2>&1
-            rc=$?
-            set -e
-            echo "ASan/UBSan ${flavour} exit code: ${rc}"
-          done
       - name: Run complete host test suite (mandatory QA gate)
         working-directory: source
         shell: bash
