@@ -158,6 +158,80 @@ if "$(GAME_C)" not in makefile or "games/gta6/01.003.001/patches_gen.c" not in m
 makefile = re.sub(r"[ \t]+(?=\r?$)", "", makefile, flags=re.MULTILINE)
 makefile_path.write_text(makefile, encoding="utf-8")
 
+# Complete PR #281's multi-title ABI port where LSFG4's overlapping hunks kept legacy fields.
+# Keep the LSFG4 loader lifecycle and build probing; only replace title enumeration/identity.
+const_header = Path("common/ng_game.h")
+header = const_header.read_text(encoding="utf-8")
+if "const char *title_ids[NG_GAME_TITLES];" not in header:
+    header, header_count = re.subn(
+        r'(?ms)^    const char \*title_id;.*?^    const char \*version;',
+        '    const char *title_ids[NG_GAME_TITLES];\n    const char *version;',
+        header,
+        count=1,
+    )
+    if header_count != 1:
+        raise SystemExit("common/ng_game.h: could not migrate title_id/title_more to title_ids[]")
+    const_header.write_text(header, encoding="utf-8")
+if "#define NG_GAME_TITLES 4" not in header:
+    raise SystemExit("common/ng_game.h: NG_GAME_TITLES constant is missing")
+
+inject_path = Path("loader/inject.c")
+inject = inject_path.read_text(encoding="utf-8")
+if "static char found_title[16];" not in inject:
+    old_log_state = "static char other_logged[16], build_logged[16];"
+    if inject.count(old_log_state) != 1:
+        raise SystemExit("loader/inject.c: could not locate title/version log state")
+    inject = inject.replace(
+        old_log_state,
+        old_log_state + "\nstatic char found_title[16]; /* system title ID of the detected game */",
+        1,
+    )
+
+old_loop = """            for (unsigned g = 0; g < ng_game_count; g++) {
+                const int more = sizeof ng_games[g]->title_more / sizeof ng_games[g]->title_more[0];
+                for (int k = -1; k < more; k++) { /* title_id, then title_more */
+                    const char *title = k < 0 ? ng_games[g]->title_id : ng_games[g]->title_more[k];
+"""
+new_loop = """            for (unsigned g = 0; g < ng_game_count; g++) {
+                for (unsigned k = 0; k < NG_GAME_TITLES && ng_games[g]->title_ids[k]; k++) {
+                    const char *title = ng_games[g]->title_ids[k];
+"""
+if old_loop in inject:
+    inject = inject.replace(old_loop, new_loop, 1)
+elif "ng_games[g]->title_more" in inject or "ng_games[g]->title_id" in inject:
+    raise SystemExit("loader/inject.c: unexpected legacy title scan; refusing partial migration")
+
+old_match = """                            *game = ng_games[g];
+                            if (k >= 0 && strcmp(other_logged, title)) {
+                                snprintf(other_logged, sizeof other_logged, "%s", title);
+                                ng_bb("the game runs under title ID %s (pid %d): %s's addresses, each checked before a write",
+                                      title, (int)ki->ki_pid, ng_games[g]->title_id);
+                            }
+"""
+new_match = """                            *game = ng_games[g];
+                            snprintf(found_title, sizeof found_title, "%s", title);
+                            if (strcmp(other_logged, title)) {
+                                snprintf(other_logged, sizeof other_logged, "%s", title);
+                                ng_bb("the game runs under title ID %s (pid %d): %s profile addresses are checked before a write",
+                                      title, (int)ki->ki_pid, ng_games[g]->name);
+                            }
+"""
+if old_match in inject:
+    inject = inject.replace(old_match, new_match, 1)
+elif "ng_games[g]->title_id" in inject or "k >= 0" in inject:
+    raise SystemExit("loader/inject.c: title scan still contains legacy title fields")
+
+old_build = "if (strcmp(v->title_id, game->title_id) || !v->register_stub || rd(pid, base + v->register_stub, jump, 6) != 0)"
+new_build = "if (!ng_game_has_title(v, found_title) || !v->register_stub || rd(pid, base + v->register_stub, jump, 6) != 0)"
+if old_build in inject:
+    inject = inject.replace(old_build, new_build, 1)
+elif "v->title_id" in inject or "game->title_id" in inject:
+    raise SystemExit("loader/inject.c: build selector still compares legacy title_id fields")
+
+if "title_more" in inject or "ng_games[g]->title_id" in inject or "v->title_id" in inject:
+    raise SystemExit("loader/inject.c: legacy title fields remain after migration")
+inject_path.write_text(inject, encoding="utf-8")
+
 # Normalize each profile by its own .version field. The LSFG4 source file can retain both
 # historical profile initializers after PR #281 moves them into version-specific folders.
 expected_title_ids = {
