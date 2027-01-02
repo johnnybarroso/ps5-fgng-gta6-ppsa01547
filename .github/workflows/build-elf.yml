@@ -6,6 +6,7 @@ on:
       - experiment/lsfg4-generator-selector
       - feat/web-updater-catalog
       - feat/fgng-in-game-i18n-credits
+      - feat/fgng-credits-menu
     tags:
       - "v*"
     paths:
