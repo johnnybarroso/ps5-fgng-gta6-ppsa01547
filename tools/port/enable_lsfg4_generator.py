@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Give LSFG4 its own Generator value without changing MOTION or FSR3.
 
-Run after the LSFG4 + GTA VI multi-version source merge. The web settings page
-and in-game menu are generated from switches/switches.def. This integration adds a
-read-only Credits section to the existing FGNG Settings web interface.
+Run after the LSFG4 + GTA VI multi-version source merge. The web settings page and
+the in-game menu are both generated from switches/switches.def.
 """
 from pathlib import Path
 import subprocess
@@ -20,13 +19,28 @@ def replace_once(path, old, new):
 replace_once(
     "switches/switches.def",
     'NG_SWITCH(generator,   USER,  0, 0,   1, 0, "Generator: 0 = MOTION, 1 = FSR3")',
-    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "Generator: 0 = MOTION, 1 = FSR3")',
+    'NG_SWITCH(generator,   USER,  0, 0,   2, 0, "MOTION is the original FGNG method; FSR3 uses AMD optical flow; LOSSLESS uses Lossless Scaling Frame Generation 4.0. Generate lsfg4.ngp from your own Lossless Scaling 4.0 installation and copy it to /data/ps5-fg-ng/. If missing or unusable, LOSSLESS falls back to MOTION.")',
 )
 replace_once(
     "switches/switches.def",
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "0:MOTION|1:FSR3", LIVE)""",
-    """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "MOTION|FSR3|LOSSLESS", LIVE)""",
+    """NG_MENU(generator, "Generator", "LSFG4 requires lsfg4.ngp from Lossless Scaling 4.0 in /data/ps5-fg-ng/.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
+replace_once(
+    "switches/switches.def",
+    """NG_MENU(hud, "HUD Rules", "How MOTION and FSR3 keep the HUD clean when they cannot read the game's UI layer, as with UI Masks Off.", "By the game's UI mark|Always|None", LIVE)""",
+    """NG_MENU(hud, "HUD Rules", "HUD handling when MOTION/FSR3 cannot read the game's UI layer.", "By the game's UI mark|Always|None", LIVE)""",
+)
+replace_once(
+    "switches/switches.def",
+    """NG_MENU(game_fps, "Game FPS Counter", "The game's own FPS, CPU and GPU counter.", "", START)
+NG_SECTION(start, "Game Start")
+NG_MENU(skip_intro, "Skip Intro", "Skips the logo movie when the game starts.", "", START)""",
+    """NG_SECTION(start, "Game Start")
+NG_MENU(skip_intro, "Skip Intro", "Skips the logo movie when the game starts.", "", START)
+NG_MENU(game_fps, "Game FPS Counter", "The game's own FPS, CPU and GPU counter.", "", START)""",
+)
+
 replace_once(
     "core/show.c",
     "    const int pack_on = setting != 1;\n",
@@ -68,22 +82,26 @@ replace_once(
     "   generator, and Generator = FSR3 selects FSR3. The setting is live, so you can switch among all three while the\n"
     "   game runs. If the LOSSLESS pack is missing or cannot run, FGNG falls back to MOTION.\n",
 )
-
-
-
-# Keep Generator as a numeric row: the original borrowed list has only two options.
-# HUD keeps its original three-option list. The generated description names all Generator values.
+# Give Generator the probed three-option list previously used by HUD. HUD
+# remains a named numeric row; all other in-game Stepper mappings stay unchanged.
 for version in ("01.002.001", "01.003.001"):
     p = Path("games/gta6") / version / "gametab.py"
     src = p.read_text(encoding="utf-8")
+    # Move one trailing base row into the reserved menu block to free the small
+    # game-image text allocation needed by the third option name.
     if src.count("BASE_ROWS = 18") != 1:
-        raise SystemExit(f"{p}: expected the original 18-row base layout")
-    old = '"generator": 0x2DB6307E, '
+        raise SystemExit(f"{p}: expected the known 18-row base layout")
+    src = src.replace("BASE_ROWS = 18", "BASE_ROWS = 17")
+    old = '"generator": 0x2DB6307E, "mode":'
+    new = '"generator": 0x12CE3FA6, "mode":'
     if src.count(old) != 1:
         raise SystemExit(f"{p}: cannot locate Generator borrowed-list mapping")
-    src = src.replace(old, "")
+    src = src.replace(old, new)
+    old = '"hud": 0x12CE3FA6'
+    if src.count(old) != 1:
+        raise SystemExit(f"{p}: cannot locate HUD borrowed-list mapping")
+    src = src.replace(old + ", ", "")
     p.write_text(src, encoding="utf-8")
-
 
 replace_once(
     "tests/host/gametab_test.c",
@@ -127,62 +145,22 @@ src = src.replace(old, new)
 p.write_text(src, encoding="utf-8")
 
 
-# Generator is intentionally numeric: its three labels remain in its description.
+# The three-option Generator takes the verified HUD list; HUD itself stays a
+# numeric row. Keep the host models aligned with that one-for-one reassignment.
 replace_once(
     "tests/host/gametab_gen_test.py",
     '    "generator": (0x2DB6307E, ["MOTION", "FSR3"]),',
-    "",
+    '    "generator": (0x12CE3FA6, ["MOTION", "FSR3", "LOSSLESS"]),',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
     'NUMBER_ROWS = {"sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
-    'NUMBER_ROWS = {"generator": (0, 2), "sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
-)
-
-# Generator is now a numeric 0..2 row: the borrowed GTA VI list has only two options.
-# Keep every other borrowed Stepper and the original menu-row ordering/layout unchanged.
-replace_once(
-    "tests/host/gametab_test.c",
-    '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\n',
-    "",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
-    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    """        const uint64_t t0 = text_object(0xca4db2f6), g0 = text_object(0x57d214fa); /* option 0 of each list */
-        EXPECT(row("render")->values && row("render")->values[0] == 0 && row("generator")->values &&
-               row("generator")->values[0] == 0);
-        EXPECT(t0 && !strcmp((const char *)mem + (q(t0 + 8) - GAME_BASE), "As shipped"));
-        EXPECT(g0 && !strcmp((const char *)mem + (q(g0 + 8) - GAME_BASE), "MOTION"));""",
-    """        EXPECT(row("render")->values && row("render")->values[0] == 0);
-        EXPECT(!row("generator")->list && !row("generator")->values && row("generator")->min == 0 &&
-               row("generator")->max == 2);""",
-)
-replace_once(
-    "tests/host/gametab_test.c",
-    """    EXPECT(strstr(status, "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, "
-                          "generator 0x2db6307e, ")""",
-    """    EXPECT(strstr(status, "game_menu_lists=17 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ")""",
-)
-# The profile still has 18 base rows and 30 menu-block rows; only one borrowed Stepper was removed.
-replace_once(
-    "tests/host/gametab_test.c",
-    "game_menu_lists=12 rows show the game's Stepper with FGNG's names:",
-    "game_menu_lists=11 rows show the game's Stepper with FGNG's names:",
+    'NUMBER_ROWS = {"hud": (0, 2), "sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
-    "the eighteen named rows",
-    "the seventeen named rows",
-)
-replace_once(
-    "tests/host/gametab_gen_test.py",
-    "the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles",
-    "the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles",
+    '"the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles"',
+    '"the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles"',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
@@ -191,17 +169,115 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
+    '"one list per row, every option key once (66 options)"',
+    '"one list per row, every option key once (64 options)"',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '    "hud": (0x12CE3FA6, ["By the game\'s UI mark", "Always", "None"]),',
+    "",
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"BORROW_ROWS: the eighteen named rows"',
+    '"BORROW_ROWS: the seventeen named rows"',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
     'consts["list_texts"] == 66',
     'consts["list_texts"] == 64',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
-    'len(mm["table"]) == len(m["table"]) - 66',
-    'len(mm["table"]) == len(m["table"]) - 64',
+    'len(m["table"]) - 66',
+    'len(m["table"]) - 64',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"build: the 66 option texts counted"',
+    '"build: the 64 option texts counted"',
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\n',
+    '    { "generator", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "MOTION", "FSR3", "LOSSLESS" } },\n',
+)
+replace_once(    "tests/host/gametab_test.c",
+    '    { "hud", 0x12ce3fa6, 3, 0, { 0x5b9b9e2d, 0xfd9b955d, 0x4522f370 }, { "By the game\'s UI mark", "Always", "None" } },\n',
+    "",
 )
 
-# The LSFG4 upstream used generator=2
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'nb == game["BASE_ROWS"] == 18 and len(rows) > nb',
+    'nb == game["BASE_ROWS"] == 17 and len(rows) > nb',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"the first 18 rows in the image, more in the block"',
+    '"the first 17 rows in the image, more in the block"',
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
+    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "T->rows_base == 18 && T->rows > T->rows_base",
+    "T->rows_base == 17 && T->rows > T->rows_base",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    '"generator 0x2db6307e, "',
+    '"generator 0x12ce3fa6, "',
+)
 
+replace_once(
+    "tests/host/gametab_test.c",
+    '''        EXPECT(row("render")->values && row("render")->values[0] == 0 && row("generator")->values &&
+               row("generator")->values[0] == 0);''',
+    '''        EXPECT(row("render")->values && row("render")->values[0] == 0 &&
+               row("generator")->list == 0x12ce3fa6 && !row("generator")->values);''',
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "text_object(0x57d214fa)",
+    "text_object(0x5b9b9e2d)",
+)
+
+# Moving Game FPS Counter into Game Start puts three rows in the menu block before Game TAA.
+replace_once(
+    "tests/host/gametab_test.c",
+    "T->row[T->rows_base + 2 + i]",
+    "T->row[T->rows_base + 3 + i]",
+)
+test_path = Path("tests/host/gametab_test.c")
+test_src = test_path.read_text(encoding="utf-8")
+old = "0 of its 30 rows on"
+if test_src.count(old) != 2:
+    raise SystemExit(f"tests/host/gametab_test.c: expected two menu-block row-count checks, found {test_src.count(old)}")
+test_path.write_text(test_src.replace(old, "0 of its 31 rows on"), encoding="utf-8")
+replace_once(
+    "tests/host/gametab_test.c",
+    "game_menu=added: 18 rows in its own tab",
+    "game_menu=added: 17 rows in its own tab",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "FGNG Settings shows its first 18 rows",
+    "FGNG Settings shows its first 17 rows",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "game_menu_lists=18 rows show the game's Stepper with FGNG's names:",
+    "game_menu_lists=17 rows show the game's Stepper with FGNG's names:",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "game_menu_lists=12 rows show the game's Stepper with FGNG's names:",
+    "game_menu_lists=11 rows show the game's Stepper with FGNG's names:",
+)
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
 # must move to v6 and preserve generator=2 rather than rewriting the player's choice.
@@ -398,11 +474,6 @@ new_test = """    /* A v4 file's generator=2 was LSFG. This build reintroduces i
 """
 src = src[:a] + new_test + src[b:]
 p.write_text(src, encoding="utf-8")
-# Regenerate the switch reference from the final table, then correct its legacy migration note below.
-subprocess.run(
-    [sys.executable, "tools/gen_switches.py", "docs", "switches/switches.def", "docs/SWITCHES.md"],
-    check=True,
-)
 tick = chr(96)
 replace_once(
     "docs/SWITCHES.md",
@@ -413,41 +484,6 @@ replace_once(
 )
 
 # switches.def is the source of truth for both generated in-game settings tables.
-# Add a read-only Credits section at the top of the existing FGNG Settings web interface.
-# This is documentation only: it creates no switch, control, or extra tab.
-replace_once(
-    "web/index.html",
-    '<div id="list"></div>',
-    """<div id="list">
-  <section id="s-credits">
-    <h2>Credits</h2>
-    <div class="card">
-      <div class="row">
-        <div class="top"><div class="name">Johnny Barroso <small>Community integration · @johnnybarroso</small></div></div>
-        <p class="desc">Integrated the GTA VI multi-version architecture with the LSFG4 backend; integrated the Generator selector; adapted the web interface; handled package integration and documentation; created automated build and validation workflows; and performed QA on real PS5 hardware.</p>
-      </div>
-      <div class="row">
-        <div class="top"><div class="name"><a href="https://github.com/Swordpdf" target="_blank" rel="noopener" style="color:var(--mark)">Swordpdf</a> <small>Original FGNG project</small></div></div>
-        <p class="desc">Created the original FGNG project and its main system architecture.</p>
-      </div>
-      <div class="row">
-        <div class="top"><div class="name"><a href="https://github.com/bsk193" target="_blank" rel="noopener" style="color:var(--mark)">bsk193</a> <small>LSFG4 backend</small></div></div>
-        <p class="desc">Developed the LSFG4 backend integrated by this community port.</p>
-      </div>
-      <div class="row">
-        <div class="top"><div class="name"><a href="https://github.com/jamesst20" target="_blank" rel="noopener" style="color:var(--mark)">jamesst20</a> <small>GTA VI profile and multi-version architecture</small></div></div>
-        <p class="desc">Developed the GTA VI profile and multi-version architecture, including <a href="https://github.com/Swordpdf/ps5-fgng/pull/279" target="_blank" rel="noopener" style="color:var(--mark)">PR #279</a> and <a href="https://github.com/Swordpdf/ps5-fgng/pull/281" target="_blank" rel="noopener" style="color:var(--mark)">PR #281</a>.</p>
-      </div>
-    </div>
-  </section>
-</div>""",
-)
-replace_once(
-    "web/index.html",
-    "  const used = new Set();\n  T.sections.forEach((sec) => {",
-    "  const used = new Set();\n  nav($(\"s-credits\"), \"Credits\");\n  T.sections.forEach((sec) => {",
-)
-
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
 for version in ("01.002.001", "01.003.001"):
     game_dir = Path("games/gta6") / version
