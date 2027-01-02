@@ -28,16 +28,6 @@ replace_once(
     """NG_MENU(generator, "Generator", "How the added frames are made. FSR3 uses the least GPU time.", "MOTION|FSR3|LOSSLESS", LIVE)""",
 )
 replace_once(
-    "switches/switches.def",
-    """NG_MENU(game_fps, "Game FPS Counter", "The game's own FPS, CPU and GPU counter.", "", START)
-NG_SECTION(start, "Game Start")
-NG_MENU(skip_intro, "Skip Intro", "Skips the logo movie when the game starts.", "", START)""",
-    """NG_SECTION(start, "Game Start")
-NG_MENU(skip_intro, "Skip Intro", "Skips the logo movie when the game starts.", "", START)
-NG_MENU(game_fps, "Game FPS Counter", "The game's own FPS, CPU and GPU counter.", "", START)""",
-)
-
-replace_once(
     "core/show.c",
     "    const int pack_on = setting != 1;\n",
     "    const int pack_on = setting == 2;\n",
@@ -149,39 +139,67 @@ replace_once(
     'NUMBER_ROWS = {"generator": (0, 2), "sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
 )
 
-# Moving Game FPS Counter into Game Start puts three rows in the menu block before Game TAA.
+# Generator is now a numeric 0..2 row: the borrowed GTA VI list has only two options.
+# Keep every other borrowed Stepper and the original menu-row ordering/layout unchanged.
 replace_once(
     "tests/host/gametab_test.c",
-    "T->row[T->rows_base + 2 + i]",
-    "T->row[T->rows_base + 3 + i]",
+    '    { "generator", 0x2db6307e, 2, 0, { 0x57d214fa, 0x85ed33f1 }, { "MOTION", "FSR3" } },\\n',
+    "",
 )
-test_path = Path("tests/host/gametab_test.c")
-test_src = test_path.read_text(encoding="utf-8")
-old = "0 of its 30 rows on"
-if test_src.count(old) != 2:
-    raise SystemExit(f"tests/host/gametab_test.c: expected two menu-block row-count checks, found {test_src.count(old)}")
-test_path.write_text(test_src.replace(old, "0 of its 31 rows on"), encoding="utf-8")
 replace_once(
     "tests/host/gametab_test.c",
-    "game_menu=added: 18 rows in its own tab",
+    "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
+    "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    """        const uint64_t t0 = text_object(0xca4db2f6), g0 = text_object(0x57d214fa); /* option 0 of each list */
+        EXPECT(row("render")->values && row("render")->values[0] == 0 && row("generator")->values &&
+               row("generator")->values[0] == 0);
+        EXPECT(t0 && !strcmp((const char *)mem + (q(t0 + 8) - GAME_BASE), "As shipped"));
+        EXPECT(g0 && !strcmp((const char *)mem + (q(g0 + 8) - GAME_BASE), "MOTION"));""",
+    """        const uint64_t t0 = text_object(0xca4db2f6); /* option 0 of the render list */
+        EXPECT(row("render")->values && row("render")->values[0] == 0);
+        EXPECT(!row("generator")->list && !row("generator")->values && row("generator")->min == 0 &&
+               row("generator")->max == 2);""",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, "
+    "generator 0x2db6307e, ",
+    "game_menu_lists=17 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
+)
+# The profile still has 18 base rows and 30 menu-block rows; only one borrowed Stepper was removed.
+replace_once(
+    "tests/host/gametab_test.c",
+    "0 of its 31 rows on",
+    "0 of its 30 rows on",
+)
+replace_once(
+    "tests/host/gametab_test.c",
     "game_menu=added: 17 rows in its own tab",
+    "game_menu=added: 18 rows in its own tab",
 )
 replace_once(
     "tests/host/gametab_test.c",
-    "FGNG Settings shows its first 18 rows",
     "FGNG Settings shows its first 17 rows",
+    "FGNG Settings shows its first 18 rows",
 )
 replace_once(
     "tests/host/gametab_test.c",
-    "game_menu_lists=18 rows show the game's Stepper with FGNG's names:",
-    "game_menu_lists=17 rows show the game's Stepper with FGNG's names:",
+    "T->row[T->rows_base + 3 + i]",
+    "T->row[T->rows_base + 2 + i]",
 )
 replace_once(
-    "tests/host/gametab_test.c",
-    "game_menu_lists=12 rows show the game's Stepper with FGNG's names:",
-    "game_menu_lists=11 rows show the game's Stepper with FGNG's names:",
+    "tests/host/gametab_gen_test.py",
+    "the eighteen named rows",
+    "the seventeen named rows",
 )
-
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    "the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles",
+    "the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles",
+)
 
 # The LSFG4 upstream used generator=2
 
