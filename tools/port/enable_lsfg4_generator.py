@@ -607,7 +607,7 @@ patch_test_path.write_text(patch_test.rstrip() + "\n", encoding="utf-8")
 # Refuse any partial/legacy patch ABI after the migration.
 if "const struct ng_game *game;" not in ng_patch_h or "xml_version_must" not in ng_patch_h:
     raise SystemExit("common/ng_patch.h: patch-set profile ABI is incomplete")
-if patch_loader.count("static void file_lists(") != 1 or "NG_SPARE_LOW_END - NG_SPARE_LOW" not in patch_loader:
+if patch_loader.count("static int file_lists(") != 1 or "NG_SPARE_LOW_END - NG_SPARE_LOW" not in patch_loader:
     raise SystemExit("loader/patch.c: coherent multi-version loader or LSFG4 spare guard is missing")
 if "set->game->version" not in patch_loader or "wide_name(e->name)" not in patch_loader:
     raise SystemExit("loader/patch.c: version/AppVer or ultrawide handling is missing")
