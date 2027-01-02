@@ -558,14 +558,13 @@ patch_v3 = patch_text_once(
 profile_write("games/gta6/01.003.001/patches.c", patch_v3)
 profile_write("games/patch_sets.c", profile_file("games/patch_sets.c"))
 
-# Retain the pinned LSFG4 patch tests for XML ultrawide policy; do not assume later spare-layout macros.
-# Remove only the old V3 VI-Patch checks: PR #281 has no V3 VI-Patch table for this build.
+# Retain the pinned LSFG4 XML-ultrawide test and adapt fixtures to PR #281's version split.
 patch_test_path = Path("tests/host/patch_test.c")
 patch_test = patch_test_path.read_text(encoding="utf-8")
 patch_test = patch_text_once(
     patch_test,
     "extern const struct ng_patch_set ng_patch_set_gta6, ng_patch_set_gta6_1003;",
-    "extern const struct ng_patch_set ng_patch_set_gta6;\\nextern const struct ng_patch_set ng_patch_set_gta6_01_003_001;",
+    "extern const struct ng_patch_set ng_patch_set_gta6;\nextern const struct ng_patch_set ng_patch_set_gta6_01_003_001;",
     "tests/host/patch_test.c patch-set declarations",
 )
 patch_test = patch_text_once(
@@ -574,22 +573,24 @@ patch_test = patch_text_once(
     "extern const struct ng_game ng_game_gta6_01_003_001;",
     "tests/host/patch_test.c V3 game declaration",
 )
+
+# ENTRY is bound to AppVer 01.002.001. Add the matching V3 fixture macro.
 entry_macro = next((line for line in patch_test.splitlines() if line.startswith("#define ENTRY(name, lines)")), None)
 if not entry_macro:
     raise SystemExit("tests/host/patch_test.c: ENTRY macro not found")
-entry_v3 = r"""#define ENTRY_V3(name, lines) "<Metadata Title=\\"t\\" Name=\\"" name "\\" AppVer=\\"01.003.001\\" AppElf=\\"eboot.bin\\"><PatchList>" lines "</PatchList></Metadata>\\n" """
+entry_v3 = r'''#define ENTRY_V3(name, lines) "<Metadata Title=\"t\" Name=\"" name "\" AppVer=\"01.003.001\" AppElf=\"eboot.bin\"><PatchList>" lines "</PatchList></Metadata>\n"'''
 if "ENTRY_V3(name, lines)" not in patch_test:
-    patch_test = patch_test.replace(entry_macro, entry_macro + "\\n" + entry_v3.rstrip(), 1)
+    patch_test = patch_test.replace(entry_macro, entry_macro + "\n" + entry_v3, 1)
 
+# Remove the obsolete V3 patch-table equivalence block (there is now one table per version).
 v3_test_start = patch_test.find("    /* 01.003.001: its table has every patch of 01.002.001's under the same ID")
-if v3_test_start < 0:
-    raise SystemExit("tests/host/patch_test.c: old V3 patch-table test block not found")
-v3_test_end = patch_test.find("\n}\n", v3_test_start)
-if v3_test_end < 0:
-    raise SystemExit("tests/host/patch_test.c: end of V3 patch-table test block not found")
-patch_test = patch_test[:v3_test_start] + patch_test[v3_test_end:]
-# Some LSFG4 pins have a standalone V3 VI-Patch execution block; newer pins do not.
-# Remove it only when present, without touching the shared V2 FOV/VI-Patch overlap test.
+if v3_test_start >= 0:
+    v3_test_end = patch_test.find("\n}\n", v3_test_start)
+    if v3_test_end < 0:
+        raise SystemExit("tests/host/patch_test.c: end of old V3 patch-table test block not found")
+    patch_test = patch_test[:v3_test_start] + patch_test[v3_test_end:]
+
+# The pinned LSFG4 test may contain a standalone V3 VI-Patch execution block. Keep V2 coverage.
 v3_comment = patch_test.find("01.003.001 ultrawide 21:9, 32:9 and 5K2K")
 if v3_comment >= 0:
     v3_code_start = patch_test.rfind("#if defined(__x86_64__)", 0, v3_comment)
@@ -598,16 +599,65 @@ if v3_comment >= 0:
         raise SystemExit("tests/host/patch_test.c: malformed standalone V3 VI-Patch execution block")
     patch_test = patch_test[:v3_code_start] + patch_test[v3_code_end:]
 patch_test = patch_test.replace("    ultrawide_01_003_001();\n", "")
-patch_test = patch_test.replace(
-    "/* a file whose list has only the game's other title ID is the game's too; one with neither is not */",
-    "/* a file listing this profile's title ID is the game's; one with neither is not */",
-)
-patch_test = patch_test.replace("<ID>PPSA29660</ID>", "<ID>PPSA38500</ID>")
+
+# Test each version's Title ID and AppVer independently. A V3 file must not apply to V2;
+# the V3 profile may see V2's shared PPSA38500 ID, but its AppVer gate must reject it.
+title_start = patch_test.find("    /* both files are read, each once */")
+title_end = patch_test.find("    /* an entry for an ultrawide screen:", title_start)
+if title_start < 0 or title_end < 0 or title_end <= title_start:
+    raise SystemExit("tests/host/patch_test.c: versioned Title ID fixture bounds not found")
+versioned_title_tests = r"""    /* each build has its own XML file, Title ID, and AppVer */
+    static const char head_v2[] = "<Patch><TitleID><ID>PPSA38500</ID></TitleID>\n";
+    static const char head_v3[] = "<Patch><TitleID><ID>PPSA01547</ID></TitleID>\n";
+    snprintf(text, sizeof text, "%s%s</Patch>\n", head_v2, ENTRY("of the first", LINE("bytes", "0x00500000", "11")));
+    put_file(a, text);
+    snprintf(text, sizeof text, "%s%s</Patch>\n", head_v3, ENTRY_V3("of the second", LINE("bytes", "0x00500010", "22")));
+    put_file(b, text);
+    cfg.xml_patches = 2;
+
+    stock();
+    ng_patch_prepare(&cfg, NULL, each, logf, NULL);
+    ng_patch_launch(&ng_game_gta6, &io, PRO, 0, 0x8f69300, 1164);
+    EXPECT(xml_state("of the first", &w) == 3 && mem[0x100000] == 0x11);
+    EXPECT(xml_state("of the second", &w) != 3 && mem[0x100010] == 0);
+    EXPECT(status_has("in xml_prospero/PPSA38500.xml"));
+
+    stock();
+    set = ng_patch_set_gta6_01_003_001;
+    set.print = NULL, set.print_sum = NULL, set.print_count = 0;
+    ng_patch_prepare(&cfg, NULL, each, logf, NULL);
+    ng_patch_launch(&ng_game_gta6_01_003_001, &io, PRO, 0, 0x8f69300, 1164);
+    EXPECT(xml_state("of the first", &w) != 3 && mem[0x100000] == 0);
+    EXPECT(xml_state("of the second", &w) == 3 && mem[0x100010] == 0x22);
+    EXPECT(status_has("in xml_prospero/PPSA01547.xml"));
+    set = ng_patch_set_gta6;
+    set.print = NULL, set.print_sum = NULL, set.print_count = 0;
+    unlink(b);
+
+    /* a V3-only Title ID cannot be used by the V2 profile */
+    put_file(a, "<Patch><TitleID><ID>PPSA01547</ID></TitleID>" ENTRY_V3("other version", LINE("bytes", "0x00500000", "11")) "</Patch>");
+    stock();
+    ng_patch_prepare(&cfg, NULL, each, logf, NULL);
+    ng_patch_launch(&ng_game_gta6, &io, PRO, 0, 0x8f69300, 1164);
+    EXPECT(xml_state("other version", &w) != 3 && mem[0x100000] == 0);
+
+    /* an unrelated Title ID is not assigned to either GTA VI profile */
+    put_file(a, "<Patch><TitleID><ID>PPSA00001</ID></TitleID>" ENTRY("no ID", LINE("bytes", "0x00500000", "11")) "</Patch>");
+    stock();
+    ng_patch_prepare(&cfg, NULL, each, logf, NULL);
+    ng_patch_launch(&ng_game_gta6, &io, PRO, 0, 0x8f69300, 1164);
+    EXPECT(xml_state("no ID", &w) == -1 && mem[0x100000] == 0);
+
+"""
+patch_test = patch_test[:title_start] + versioned_title_tests + patch_test[title_end:]
+
 for obsolete in ("ng_patch_set_gta6_1003", "ng_game_gta6_1003", "ultrawide_01_003_001"):
     if obsolete in patch_test:
         raise SystemExit(f"tests/host/patch_test.c: obsolete V3 VI-Patch reference remains: {obsolete}")
-if "static void titles_and_wide(void)" not in patch_test or "ultrawide left off" not in patch_test:
+if "static void titles_and_wide(void)" not in patch_test or "Ultrawide left off." not in patch_test:
     raise SystemExit("tests/host/patch_test.c: LSFG4 XML-ultrawide coverage was lost")
+if "ENTRY_V3(name, lines)" not in patch_test or "ng_patch_set_gta6_01_003_001" not in patch_test:
+    raise SystemExit("tests/host/patch_test.c: versioned V3 fixture/test was not installed")
 patch_test_path.write_text(patch_test.rstrip() + "\n", encoding="utf-8")
 
 # Refuse any partial/legacy patch ABI after the migration.
