@@ -459,28 +459,20 @@ static int wide_name(const char *name)
 )
 patch_loader = patch_text_once(
     patch_loader,
-    """    else if (e->appver[0] && strcmp(e->appver, set->game->version))
-        snprintf(u->why, sizeof u->why, "made for version %s, not %s", e->appver, set->game->version);
-    else if (e->appelf[0] && strcasecmp(e->appelf, set->xml_elf))""",
-    """    else if (e->appver[0] && strcmp(e->appver, set->game->version))
-        snprintf(u->why, sizeof u->why, "made for version %s, not %s", e->appver, set->game->version);
-    else if (!e->appver[0] && set->xml_version_must)
-        snprintf(u->why, sizeof u->why, "it names no game version (AppVer): not used on %s", set->game->version);
-    else if (e->appelf[0] && strcasecmp(e->appelf, set->xml_elf))""",
+    '    else if (e->appelf[0] && strcasecmp(e->appelf, set->xml_elf))',
+    '    else if (!e->appver[0] && set->xml_version_must)\n'
+    '        snprintf(u->why, sizeof u->why, "it names no game version (AppVer): not used on %s", set->game->version);\n'
+    '    else if (e->appelf[0] && strcasecmp(e->appelf, set->xml_elf))',
     "loader/patch.c AppVer requirement",
 )
 patch_loader = patch_text_once(
     patch_loader,
-    """    if (u->chosen >= 0 && level != 0 && (u->state == X_OFF || u->state == X_WANT))
-        u->state = u->chosen ? X_WANT : X_OFF;
-}""",
-    """    if (u->chosen >= 0 && level != 0 && (u->state == X_OFF || u->state == X_WANT))
-        u->state = u->chosen ? X_WANT : X_OFF;
-    /* one for an ultrawide screen: only by its own line */
-    u->wide = u->chosen < 0 && u->state == X_WANT && wide_name(e->name);
-    if (u->wide)
-        u->state = X_OFF;
-}""",
+    "        u->state = u->chosen ? X_WANT : X_OFF;\n",
+    "        u->state = u->chosen ? X_WANT : X_OFF;\n"
+    "    /* one for an ultrawide screen: only by its own line */\n"
+    "    u->wide = u->chosen < 0 && u->state == X_WANT && wide_name(e->name);\n"
+    "    if (u->wide)\n"
+    "        u->state = X_OFF;\n",
     "loader/patch.c ultrawide entry rule",
 )
 patch_loader = patch_text_once(
