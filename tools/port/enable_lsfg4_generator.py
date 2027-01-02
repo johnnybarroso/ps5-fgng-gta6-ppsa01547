@@ -353,6 +353,29 @@ replace_once(
         if m:
             lines.append((m.group(1), section))""",
 )
+# The generated test reader accepts immutable information rows with the fixed 0..0 range.
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    """            expect(typ == vi["TYPE_U32"] and r["kind"] == vi["KIND_SLIDER"] and r["step"] == 1 and r["max"] > r["min"],
+                   f"block {b:#x}: number row")""",
+    """            expect(typ == vi["TYPE_U32"] and r["kind"] == vi["KIND_SLIDER"] and r["step"] == 1 and
+                   (r["max"] > r["min"] or (r["min"], r["max"]) == (0, 0)),
+                   f"block {b:#x}: number or informational row")""",
+)
+# The list/slider/toggle census excludes NG_INFO, then verifies all four information rows separately.
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    """    expect(len(plain) == 48 and {r["name"] for r in plain if r["kind"] == "stepper"} == set(steppers) and
+           {r["name"] for r in plain if r["kind"] == "slider"} == set(NUMBER_ROWS) and
+           all(r["kind"] == "toggle" for r in plain if r["name"] not in steppers and r["name"] not in NUMBER_ROWS),
+           "the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles")""",
+    """    setting_rows = [r for r in plain if not r.get("info")]
+    expect(len(setting_rows) == 48 and {r["name"] for r in setting_rows if r["kind"] == "stepper"} == set(steppers) and
+           {r["name"] for r in setting_rows if r["kind"] == "slider"} == set(NUMBER_ROWS) and
+           all(r["kind"] == "toggle" for r in setting_rows if r["name"] not in steppers and r["name"] not in NUMBER_ROWS),
+           "the 48 settings rows: 18 Steppers with names, 4 numbers, the rest toggles")
+    expect(sum(bool(r.get("info")) for r in plain) == 4, "the four immutable Credits rows")""",
+)
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
 # must move to v6 and preserve generator=2 rather than rewriting the player's choice.
