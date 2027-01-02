@@ -184,17 +184,17 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
-    'consts["list_texts"] == 66',
+    'consts["list_texts"] == 67',
     'consts["list_texts"] == 64',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
-    'len(m["table"]) - 66',
+    'len(m["table"]) - 67',
     'len(m["table"]) - 64',
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
-    '"build: the 66 option texts counted"',
+    '"build: the 67 option texts counted"',
     '"build: the 64 option texts counted"',
 )
 replace_once(
@@ -219,7 +219,7 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_test.c",
-    "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 66",
+    "listed == STEPPERS && STEPPERS == 18 && added == 10 && in_block == 6 && options == 67",
     "listed == STEPPERS && STEPPERS == 17 && added == 10 && in_block == 6 && options == 64",
 )
 replace_once(
