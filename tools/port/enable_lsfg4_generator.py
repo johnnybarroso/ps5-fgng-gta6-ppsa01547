@@ -766,9 +766,9 @@ expected_title_ids = {
 for version, expected_ids in expected_title_ids.items():
     profile = Path("games/gta6") / version / "game.c"
     source = profile.read_text(encoding="utf-8")
-    title_ids_pattern = re.compile(r'(?m)^([ \\t]*)\\.title_ids[ \\t]*=\\s*\\{([^}]*)\\},')
+    title_ids_pattern = re.compile(r'(?m)^([ \t]*)\.title_ids[ \t]*=\s*\{([^}]*)\},')
     current_ids = title_ids_pattern.findall(source)
-    legacy_ids_pattern = re.compile(r'(?m)^([ \\t]*)\\.title_id[ \\t]*=')
+    legacy_ids_pattern = re.compile(r'(?m)^([ \t]*)\.title_id[ \t]*=')
     legacy_ids = list(legacy_ids_pattern.finditer(source))
     if current_ids:
         if len(current_ids) != 1 or legacy_ids:
@@ -776,7 +776,7 @@ for version, expected_ids in expected_title_ids.items():
         parsed_ids = tuple(re.findall(r'"([^"]+)"', current_ids[0][1]))
         if parsed_ids != expected_ids:
             raise SystemExit(f"{profile}: title_ids are {parsed_ids}, expected {expected_ids}")
-        if re.search(r'(?m)^[ \\t]*\\.title_more[ \\t]*=', source):
+        if re.search(r'(?m)^[ \t]*\.title_more[ \t]*=', source):
             raise SystemExit(f"{profile}: stale title_more initializer beside title_ids")
         continue
 
@@ -785,19 +785,19 @@ for version, expected_ids in expected_title_ids.items():
     indent = legacy_ids[0].group(1)
     title_ids = ", ".join(f'"{title}"' for title in expected_ids)
     source, count = re.subn(
-        r'(?m)^([ \\t]*)\\.title_id[ \\t]*=[ \\t]*"[^"]+"[ \\t]*,[^\\r\\n]*(?:\\r?\\n|$)',
-        lambda match: f'{match.group(1)}.title_ids = {{ {title_ids} }},\\n',
+        r'(?m)^([ \t]*)\.title_id[ \t]*=[ \t]*"[^"]+"[ \t]*,[^\r\n]*(?:\r?\n|$)',
+        lambda match: f'{match.group(1)}.title_ids = {{ {title_ids} }},\n',
         source,
         count=1,
     )
     if count != 1:
         raise SystemExit(f"{profile}: could not replace the legacy title_id initializer")
     source, more_count = re.subn(
-        r'(?m)^[ \\t]*\\.title_more[ \\t]*=[ \\t]*\\{[^}]*\\},[^\\r\\n]*(?:\\r?\\n|$)',
+        r'(?m)^[ \t]*\.title_more[ \t]*=[ \t]*\{[^}]*\},[^\r\n]*(?:\r?\n|$)',
         "",
         source,
     )
-    if more_count > 1 or re.search(r'(?m)^[ \\t]*\\.title_(?:id|more)[ \\t]*=', source):
+    if more_count > 1 or re.search(r'(?m)^[ \t]*\.title_(?:id|more)[ \t]*=', source):
         raise SystemExit(f"{profile}: legacy title ID fields remain after normalization")
     profile.write_text(source, encoding="utf-8")
 
