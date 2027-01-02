@@ -112,7 +112,7 @@ if version_target not in makefile:
     # The pinned LSFG4 Makefile ends this list with post_test.ok and send_test.ok;
     # other revisions may add/remove prerequisites, so do not depend on a stale
     # three-item literal from a different Makefile generation.
-    test_match = re.search(r"(?ms)^test:[^\\n]*(?:\\n[ \\t]+[^\\n]*)*", makefile)
+    test_match = re.search(r"(?ms)^test:[^\n]*(?:\n[ \t]+[^\n]*)*", makefile)
     if not test_match:
         raise SystemExit("Makefile: top-level test target not found")
     test_block = test_match.group(0)
