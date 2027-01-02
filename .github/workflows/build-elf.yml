@@ -7,6 +7,7 @@ on:
       - feat/web-updater-catalog
       - feat/fgng-in-game-i18n-credits
       - feat/fgng-credits-menu
+      - feat/upstream-1.0.1-selective-backport
     tags:
       - "v*"
     paths:
