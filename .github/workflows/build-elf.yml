@@ -91,6 +91,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 ../tools/port/inject_web_updater.py
+          grep -q 'id="fgng-credits"' web/index.html
+          grep -q 'Johnny Barroso' web/index.html
+          grep -q 'Swordpdf' web/index.html
+          grep -q 'bsk193' web/index.html
+          grep -q 'jamesst20' web/index.html
           grep -q 'id="fgng-updater"' web/index.html
           grep -q 'GitHub releases' web/index.html
           grep -q 'SHA-256 mismatch' web/index.html
