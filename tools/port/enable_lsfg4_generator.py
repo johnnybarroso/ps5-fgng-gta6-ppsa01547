@@ -158,8 +158,7 @@ replace_once(
                row("generator")->values[0] == 0);
         EXPECT(t0 && !strcmp((const char *)mem + (q(t0 + 8) - GAME_BASE), "As shipped"));
         EXPECT(g0 && !strcmp((const char *)mem + (q(g0 + 8) - GAME_BASE), "MOTION"));""",
-    """        const uint64_t t0 = text_object(0xca4db2f6); /* option 0 of the render list */
-        EXPECT(row("render")->values && row("render")->values[0] == 0);
+    """        EXPECT(row("render")->values && row("render")->values[0] == 0);
         EXPECT(!row("generator")->list && !row("generator")->values && row("generator")->min == 0 &&
                row("generator")->max == 2);""",
 )
