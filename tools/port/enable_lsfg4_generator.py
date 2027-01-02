@@ -572,6 +572,33 @@ replace_once(
         rows.append(dict(name=name, cls=cls, default=int(default), min=int(low), max=int(high),""",
 )
 
+
+# The native Credits entries are fixed 0..0 information rows, not adjustable numeric settings.
+# Teach the upstream generator tests to accept that fixed range and include these rows in the table census.
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '''            expect(typ == vi["TYPE_U32"] and r["kind"] == vi["KIND_SLIDER"] and r["step"] == 1 and r["max"] > r["min"],
+                   f"block {b:#x}: number row")''',
+    '''            expect(typ == vi["TYPE_U32"] and r["kind"] == vi["KIND_SLIDER"] and r["step"] == 1 and r["max"] >= r["min"],
+                   f"block {b:#x}: number or fixed information row")''',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'NUMBER_ROWS = {"hud": (0, 2), "sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2)}',
+    'NUMBER_ROWS = {"hud": (0, 2), "sharpen": (0, 100), "counter_box": (0, 100), "queue": (1, 4), "live_render": (0, 2), '
+    '"credit_johnny": (0, 0), "credit_swordpdf": (0, 0), "credit_bsk193": (0, 0), "credit_jamesst20": (0, 0)}',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'expect(len(plain) == 48 and {r["name"] for r in plain if r["kind"] == "stepper"} == set(steppers) and',
+    'expect(len(plain) == 52 and {r["name"] for r in plain if r["kind"] == "stepper"} == set(steppers) and',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    '"the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles"',
+    '"the 52 rows: 17 Steppers with names, 9 numbers or fixed information rows, the rest toggles"',
+)
+
 # Four fixed Credits rows are real internal switches in both builds; update the host table counts.
 replace_once(
     "tests/host/switch_test.c",
