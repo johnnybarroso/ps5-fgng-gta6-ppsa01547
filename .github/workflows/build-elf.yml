@@ -42,7 +42,7 @@ jobs:
           git init source
           cd source
           git remote add origin https://github.com/Swordpdf/ps5-fgng.git
-          git fetch --no-tags origin 818e3108fc49ed38324f4fdb3623a7db08ff30a0
+          git fetch --no-tags origin f981f09cffafd4793fdb184a14f8174a2607e156
           git checkout --detach FETCH_HEAD
           echo "LSFG4_HEAD=$(git rev-parse HEAD)" | tee ../upstream-refs.txt
           git remote add gta-profile https://github.com/jamesst20/ps5-fgng.git
