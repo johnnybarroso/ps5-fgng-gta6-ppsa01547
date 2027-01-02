@@ -494,7 +494,7 @@ replace_once(
     <h2>Credits</h2>
     <div class="card">
       <div class="row">
-        <div class="top"><div class="name">Johnny Barroso <small>Community integration · @johnnybarroso</small></div></div>
+        <div class="top"><div class="name"><a href="https://github.com/johnnybarroso" target="_blank" rel="noopener" style="color:var(--mark)">Johnny Barroso</a> <small>Community integration · <a href="https://github.com/johnnybarroso" target="_blank" rel="noopener" style="color:var(--mark)">@johnnybarroso</a></small></div></div>
         <p class="desc">Integrated the GTA VI multi-version architecture with the LSFG4 backend; integrated the Generator selector; adapted the web interface; handled package integration and documentation; created automated build and validation workflows; and performed QA on real PS5 hardware.</p>
       </div>
       <div class="row">
