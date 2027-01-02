@@ -169,7 +169,7 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_gen_test.py",
-    '"one list per row, every option key once (66 options)"',
+    '"one list per row, every option key once (64 options)"',
     '"one list per row, every option key once (64 options)"',
 )
 replace_once(
