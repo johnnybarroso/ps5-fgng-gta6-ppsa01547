@@ -594,6 +594,16 @@ if v3_test_start >= 0:
         raise SystemExit("tests/host/patch_test.c: end of old V3 patch-table test block not found")
     patch_test = patch_test[:v3_test_start] + patch_test[v3_test_end:]
 
+# Temporary diagnostic for the expected LSFG4 budget state; removed after the next QA run.
+budget_expect = '    EXPECT(result("closefix") == 1 && result("gpumem") == 0); /* the launch lowered the budget: not once more */'
+budget_debug = """    fprintf(stderr, "DEBUG closefix=%d gpumem=%d v=%s budget=%llx lowered=%llx\\\\n",
+            result("closefix"), result("gpumem"), ng_game_gta6.version,
+            (unsigned long long)ng_game_gta6.budget_value,
+            (unsigned long long)ng_game_gta6.budget_lowered);
+"""
+if budget_expect in patch_test and "DEBUG closefix=" not in patch_test:
+    patch_test = patch_test.replace(budget_expect, budget_debug + budget_expect, 1)
+
 # The pinned LSFG4 test may contain a standalone V3 VI-Patch execution block. Keep V2 coverage.
 v3_comment = patch_test.find("01.003.001 ultrawide 21:9, 32:9 and 5K2K")
 if v3_comment >= 0:
