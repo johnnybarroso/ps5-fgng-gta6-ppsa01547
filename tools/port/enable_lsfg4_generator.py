@@ -340,6 +340,19 @@ replace_once(
     '    EXPECT(keeps == 6 && row("preset")->keep && row("auto_launch")->keep && row("web")->keep && row("web_qr")->keep &&',
     '    EXPECT(keeps == 10 && row("preset")->keep && row("auto_launch")->keep && row("web")->keep && row("web_qr")->keep &&',
 )
+# The generator test's independent order parser must count NG_INFO rows like NG_MENU rows.
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    """        m = re.match(r"NG_MENU\\(\\s*(\\w+)", ln)
+        if m:
+            lines.append((m.group(1), section))""",
+    """        m = re.match(r"NG_MENU\\(\\s*(\\w+)", ln)
+        if m:
+            lines.append((m.group(1), section))
+        m = re.match(r"NG_INFO\\(\\s*(\\w+)", ln)
+        if m:
+            lines.append((m.group(1), section))""",
+)
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
 # must move to v6 and preserve generator=2 rather than rewriting the player's choice.
