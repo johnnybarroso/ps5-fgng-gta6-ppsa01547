@@ -520,58 +520,61 @@ replace_once(
 )
 
 
-# Add fixed informational credits to the native in-game FGNG Settings tab.
-# The 0..0 TUNE switches are immutable rows; their implementation-only settings are
-# omitted from the phone/PC settings UI and generated settings documentation below.
-replace_once(
-    "switches/switches.def",
-    "/* --- FGNG's rows in the game's Settings menu:",
-    """/* Informational rows for the in-game Credits section. Their 0..0 range makes them fixed. */
-NG_SWITCH(credit_johnny,   TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
-NG_SWITCH(credit_swordpdf, TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
-NG_SWITCH(credit_bsk193,   TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
-NG_SWITCH(credit_jamesst20,TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
-
-/* --- FGNG's rows in the game's Settings menu:""",
-)
+# Add read-only Credits rows to the native menu without adding fields to struct ng_cfg.
+# NG_INFO is presentation metadata: it has no persistent setting and consumes no shared-memory bytes.
 replace_once(
     "switches/switches.def",
     """NG_MENU(graphics_forget, "Forget Graphics Changes", "On: your changes on FGNG Graphics are forgotten, and the next game start has the game's own values there. Then Off again.", "", LIVE)""",
     """NG_MENU(graphics_forget, "Forget Graphics Changes", "On: your changes on FGNG Graphics are forgotten, and the next game start has the game's own values there. Then Off again.", "", LIVE)
 NG_SECTION(credits, "Credits")
-NG_MENU(credit_johnny, "Johnny Barroso", "Community port: GTA VI multi-version support, LSFG4 integration, Generator selector, web interface, build automation and QA.", "", LIVE)
-NG_MENU(credit_swordpdf, "Swordpdf", "Created the original FGNG project, its core frame-generation logic and main architecture.", "", LIVE)
-NG_MENU(credit_bsk193, "bsk193", "Developed the LSFG4 backend used by this community integration.", "", LIVE)
-NG_MENU(credit_jamesst20, "jamesst20", "Contributed GTA VI multi-version profiles and upstream PRs #279 and #281.", "", LIVE)""",
-)
-replace_once(
-    "tools/gen_webui.py",
-    """            name, cls, d, lo, hi, text = m.groups()
-            s = dict(name=name, cls=cls, **{"def": int(d)}, min=int(lo), max=int(hi), text=text)""",
-    """            name, cls, d, lo, hi, text = m.groups()
-            if name.startswith("credit_"):
-                continue
-            s = dict(name=name, cls=cls, **{"def": int(d)}, min=int(lo), max=int(hi), text=text)""",
-)
-replace_once(
-    "tools/gen_webui.py",
-    """            m = MENU.match(line)
-            if not m or m.group(1) not in by or not sections:""",
-    """            m = MENU.match(line)
-            if m and m.group(1).startswith("credit_"):
-                continue
-            if not m or m.group(1) not in by or not sections:""",
-)
-replace_once(
-    "tools/gen_switches.py",
-    """        name, cls, default, low, high, shader, text = m.groups()
-        rows.append(dict(name=name, cls=cls, default=int(default), min=int(low), max=int(high),""",
-    """        name, cls, default, low, high, shader, text = m.groups()
-        if name.startswith("credit_"):
-            continue
-        rows.append(dict(name=name, cls=cls, default=int(default), min=int(low), max=int(high),""",
+NG_INFO(credit_johnny, "Johnny Barroso", "Community port: GTA VI multi-version support, LSFG4 integration, Generator selector, web interface, build automation and QA.")
+NG_INFO(credit_swordpdf, "Swordpdf", "Created the original FGNG project, its core frame-generation logic and main architecture.")
+NG_INFO(credit_bsk193, "bsk193", "Developed the LSFG4 backend used by this community integration.")
+NG_INFO(credit_jamesst20, "jamesst20", "Contributed GTA VI multi-version profiles and upstream PRs #279 and #281.")""",
 )
 
+# Teach the native menu generator about immutable informational rows.
+replace_once(
+    "tools/gen_gametab.py",
+    "MENU = re.compile(r'^NG_MENU\\(\\s*(\\w+)\\s*,\\s*\"([^\"]*)\"\\s*,\\s*\"([^\"]*)\"\\s*,\\s*\"([^\"]*)\"\\s*,\\s*(LIVE|START)\\s*\\)\\s*$')",
+    "MENU = re.compile(r'^NG_MENU\\(\\s*(\\w+)\\s*,\\s*\"([^\"]*)\"\\s*,\\s*\"([^\"]*)\"\\s*,\\s*\"([^\"]*)\"\\s*,\\s*(LIVE|START)\\s*\\)\\s*$')\nINFO = re.compile(r'^NG_INFO\\(\\s*(\\w+)\\s*,\\s*\"([^\"]*)\"\\s*,\\s*\"([^\"]*)\"\\s*\\)$')",
+)
+replace_once(
+    "tools/gen_gametab.py",
+    "            menus[name] = dict(label=label, text=text, values=values, when=when, section=section)\n            filled.add(section[0])\n    if section and section[0] not in filled:",
+    "            menus[name] = dict(label=label, text=text, values=values, when=when, section=section)\n            filled.add(section[0])\n        elif line.startswith(\"NG_INFO(\"):\n            m = INFO.match(line)\n            if not m:\n                sys.exit(f\"{path}:{number}: cannot read this NG_INFO line\")\n            name, label, text = m.groups()\n            if name in menus or not section:\n                sys.exit(f\"{path}:{number}: NG_INFO for {name}: duplicate row or no NG_SECTION above it\")\n            menus[name] = dict(label=label, text=text, values=\"\", when=\"LIVE\", section=section, info=True)\n            filled.add(section[0])\n    if section and section[0] not in filled:",
+)
+replace_once(
+    "tools/gen_gametab.py",
+    "        s = by_name.get(name)\n        if not s or s[\"cls\"] == \"DEBUG\":\n            continue\n        restart = m[\"when\"] == \"START\"\n        r = dict(name=s[\"name\"], label=m[\"label\"] + (RESTART_MARK if restart else \"\"), restart=restart, values=None,",
+    "        info = bool(m.get(\"info\"))\n        s = dict(name=name, cls=\"INFO\", default=0, min=0, max=0) if info else by_name.get(name)\n        if not s or s[\"cls\"] == \"DEBUG\":\n            continue\n        restart = m[\"when\"] == \"START\"\n        r = dict(name=s[\"name\"], info=info, label=m[\"label\"] + (RESTART_MARK if restart else \"\"), restart=restart, values=None,",
+)
+replace_once(
+    "tools/gen_gametab.py",
+    "        d = by_name[r[\"name\"]][\"default\"]\n        r[\"row_default\"] = float(r[\"values\"].index(d) if r[\"values\"] and d in r[\"values\"] else 0 if r[\"values\"] else d)",
+    "        d = 0 if r.get(\"info\") else by_name[r[\"name\"]][\"default\"]\n        r[\"row_default\"] = float(r[\"values\"].index(d) if r[\"values\"] and d in r[\"values\"] else 0 if r[\"values\"] else d)",
+)
+replace_once(
+    "tools/gen_gametab.py",
+    "        L.append(f\"    {{ \\\"{r['name']}\\\", offsetof(struct ng_cfg, {r['name']}), {r['word']:#x}, \"\n                 f\"{1 if r['kind'] == 'toggle' else 4}, {int(r['restart'])}, {r['min']}, {r['max']}, \"",
+    "        offset = \"0xffffu\" if r.get(\"info\") else f\"offsetof(struct ng_cfg, {r['name']})\"\n        L.append(f\"    {{ \\\"{r['name']}\\\", {offset}, {r['word']:#x}, \"\n                 f\"{1 if r['kind'] == 'toggle' else 4}, {int(r['restart'])}, {r['min']}, {r['max']}, \"",
+)
+replace_once(
+    "loader/gametab.c",
+    "static int32_t *field(struct ng_cfg *cfg, const struct ng_gametab_row *r)\n{\n    return (int32_t *)((char *)cfg + r->offset);\n}",
+    "static int32_t *field(struct ng_cfg *cfg, const struct ng_gametab_row *r)\n{\n    if (r->offset == 0xffffu) {\n        static int32_t information_only;\n        return &information_only;\n    }\n    return (int32_t *)((char *)cfg + r->offset);\n}",
+)
+
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    "    for m in re.finditer(r'\\{ \"(\\w+)\", offsetof\\(struct ng_cfg, (\\w+)\\), (0x[0-9a-f]+), (\\d), (\\d), (-?\\d+), (-?\\d+), (\\w+), (0x[0-9a-f]+), ([01]), (0x[0-9a-f]+), ([01]), (0x[0-9a-f]+), (0x[0-9a-f]+), (0x[0-9a-f]+) \\}', body):",
+    "    for m in re.finditer(r'\\{ \"(\\w+)\", (offsetof\\(struct ng_cfg, \\w+\\)|0xffffu), (0x[0-9a-f]+), (\\d), (\\d), (-?\\d+), (-?\\d+), (\\w+), (0x[0-9a-f]+), ([01]), (0x[0-9a-f]+), ([01]), (0x[0-9a-f]+), (0x[0-9a-f]+), (0x[0-9a-f]+) \\}', body):",
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    "        expect(field == name, f\"row {name}: its member is the switch's own field, not {field}\")",
+    "        expect((field == \"0xffffu\") == name.startswith(\"credit_\") and\n               (field == \"0xffffu\" or field == f\"offsetof(struct ng_cfg, {name})\"),\n               f\"row {name}: only informational Credits rows omit a config field\")",
+)
 
 # The native Credits entries are fixed 0..0 information rows, not adjustable numeric settings.
 # Teach the upstream generator tests to accept that fixed range and include these rows in the table census.
@@ -597,18 +600,6 @@ replace_once(
     "tests/host/gametab_gen_test.py",
     '"the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles"',
     '"the 52 rows: 17 Steppers with names, 9 numbers or fixed information rows, the rest toggles"',
-)
-
-# Four fixed Credits rows are real internal switches in both builds; update the host table counts.
-replace_once(
-    "tests/host/switch_test.c",
-    "EXPECT(ng_switch_count == 92)",
-    "EXPECT(ng_switch_count == 96)",
-)
-replace_once(
-    "tests/host/switch_test.c",
-    "EXPECT(ng_switch_count == 76)",
-    "EXPECT(ng_switch_count == 80)",
 )
 
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
