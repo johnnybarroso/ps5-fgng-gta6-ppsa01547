@@ -165,9 +165,9 @@ replace_once(
 )
 replace_once(
     "tests/host/gametab_test.c",
-    "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, "
-    "generator 0x2db6307e, ",
-    "game_menu_lists=17 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ",
+    """    EXPECT(strstr(status, "game_menu_lists=18 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, "
+                          "generator 0x2db6307e, ")""",
+    """    EXPECT(strstr(status, "game_menu_lists=17 rows show the game's Stepper with FGNG's names: preset 0x8b460a0e, mode 0x47a381f, ")""",
 )
 # The profile still has 18 base rows and 30 menu-block rows; only one borrowed Stepper was removed.
 replace_once(
