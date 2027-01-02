@@ -278,6 +278,43 @@ replace_once(
     "game_menu_lists=12 rows show the game's Stepper with FGNG's names:",
     "game_menu_lists=11 rows show the game's Stepper with FGNG's names:",
 )
+# The Credits rows are immutable information rows (offset 0xffff), not ng_cfg fields.
+# Keep the host tests from dereferencing that sentinel or requiring a switch for those rows.
+replace_once(
+    "tests/host/gametab_test.c",
+    """        const struct ng_gametab_row *r = &T->row[i];
+        const int32_t v = *(const int32_t *)((const char *)&d + r->offset);""",
+    """        const struct ng_gametab_row *r = &T->row[i];
+        if (r->offset == 0xffffu) {
+            if (strncmp(r->name, "credit_", 7) || r->min != 0 || r->max != 0 || r->bytes != 4 ||
+                r->restart || r->list || r->values || (r->dflt && dflt_of(r->name) != 0.0))
+                return 0;
+            continue;
+        }
+        const int32_t v = *(const int32_t *)((const char *)&d + r->offset);""",
+)
+replace_once(
+    "tests/host/gametab_test.c",
+    """    unsigned wrong = 0;
+    for (unsigned i = 0; i < T->rows; i++) {
+        const struct ng_switch_row *s = switch_row(T->row[i].name);
+        wrong += !s || s->offset != T->row[i].offset;
+    }
+    EXPECT(wrong == 0);""",
+    """    unsigned wrong = 0, information = 0;
+    for (unsigned i = 0; i < T->rows; i++) {
+        const struct ng_gametab_row *r = &T->row[i];
+        if (r->offset == 0xffffu) {
+            information++;
+            wrong += strncmp(r->name, "credit_", 7) != 0 || r->min != 0 || r->max != 0 || r->bytes != 4 ||
+                     r->restart || r->list || r->values;
+            continue;
+        }
+        const struct ng_switch_row *s = switch_row(r->name);
+        wrong += !s || s->offset != r->offset;
+    }
+    EXPECT(wrong == 0 && information == 4);""",
+)
 # The LSFG4 upstream used generator=2 for an older pack and migrated it to MOTION.
 # This integration deliberately reclaims 2 as LOSSLESS, so the settings-file schema
 # must move to v6 and preserve generator=2 rather than rewriting the player's choice.
