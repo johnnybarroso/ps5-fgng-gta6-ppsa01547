@@ -168,6 +168,15 @@ jobs:
           python3 tools/fetch-sources.py
           bash toolchain/build-opengnm-psbc.sh
           echo "PSBC_DIR=$GITHUB_WORKSPACE/ps5-opengl/third_party/opengnm-psbc" >> "$GITHUB_ENV"
+      - name: Fetch checksum-pinned Mbed TLS 3.6.7
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The upstream Makefile's "all" target includes test-send and loader,
+          # both of which require the pinned Mbed TLS source tree.
+          bash tools/get_mbedtls.sh
+          test -s third_party/mbedtls-3.6.7/library/ssl_tls.c
       - name: Build release and debug PS5 payloads
         working-directory: source
         shell: bash
