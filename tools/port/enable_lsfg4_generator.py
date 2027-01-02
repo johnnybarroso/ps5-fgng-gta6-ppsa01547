@@ -315,6 +315,12 @@ replace_once(
     }
     EXPECT(wrong == 0 && information == 4);""",
 )
+# Carry NG_INFO through rows_of() so tests and record generation preserve its read-only semantics.
+replace_once(
+    "tools/gen_gametab.py",
+    'restart=restart, values=None,\n                 section=list(m.get("section", ("ng", "FGNG"))), list=0, options=[], text=m["text"])',
+    'restart=restart, values=None, info=bool(m.get("info")),\n                 section=list(m.get("section", ("ng", "FGNG"))), list=0, options=[], text=m["text"])',
+)
 # Informational Credits rows are not settings and must not participate in Restore Default/All.
 replace_once(
     "tools/gen_gametab.py",
