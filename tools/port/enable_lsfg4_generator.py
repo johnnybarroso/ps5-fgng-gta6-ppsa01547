@@ -362,6 +362,261 @@ replace_once(
     },""",
 )
 
+# Rebuild the patch subsystem from the exact PR #281 revision. The previous merge left
+# loader/patch.c and ng_patch_set split between two incompatible ABIs.
+refs_text = Path("../upstream-refs.txt").read_text(encoding="utf-8")
+profile_ref_match = re.search(r"(?m)^GTA_PROFILE_HEAD=([0-9a-f]{40})$", refs_text)
+if not profile_ref_match:
+    raise SystemExit("../upstream-refs.txt: GTA_PROFILE_HEAD is missing")
+profile_ref = profile_ref_match.group(1)
+
+def profile_file(path):
+    result = subprocess.run(
+        ["git", "show", f"{profile_ref}:{path}"],
+        check=True, capture_output=True, text=True,
+    )
+    return result.stdout
+
+def profile_write(path, content):
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content.rstrip() + "\n", encoding="utf-8")
+
+def patch_text_once(content, old, new, label):
+    count = content.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected one source anchor, found {count}: {old!r}")
+    return content.replace(old, new, 1)
+
+# The PR's struct binds one patch table to one versioned game profile.
+ng_patch_h = profile_file("common/ng_patch.h")
+if "    const struct ng_game *game;" not in ng_patch_h:
+    ng_patch_h = patch_text_once(
+        ng_patch_h,
+        "struct ng_patch_set {\n",
+        "struct ng_patch_set {\n    const struct ng_game *game; /* the profile the table belongs to: its titles and its version */\n",
+        "common/ng_patch.h",
+    )
+if "int xml_version_must;" not in ng_patch_h:
+    ng_patch_h = patch_text_once(
+        ng_patch_h,
+        '    const char *xml_elf;             /* the program the entries must name ("eboot.bin") */\n',
+        '    const char *xml_elf;             /* the program the entries must name ("eboot.bin") */\n'
+        '    int xml_version_must;            /* refuse XML entries without AppVer for this version */\n',
+        "common/ng_patch.h",
+    )
+if "struct ng_game;" not in ng_patch_h or "const struct ng_game *game;" not in ng_patch_h:
+    raise SystemExit("common/ng_patch.h: versioned game-profile pointer is missing")
+profile_write("common/ng_patch.h", ng_patch_h)
+
+# Use the PR's matching PSP Patch System constant and file definitions.
+patch_header = profile_file("loader/patch.h")
+if "#define NG_PATCH_PSP      4" not in patch_header:
+    raise SystemExit("loader/patch.h: expected the multi-title NG_PATCH_PSP limit")
+profile_write("loader/patch.h", patch_header)
+
+# Replace the mixed old/new loader wholesale, then restore the LSFG4-only safeguards.
+patch_loader = profile_file("loader/patch.c")
+patch_loader = patch_text_once(
+    patch_loader,
+    '#include "../common/ng_switch.h"\n',
+    '#include "../common/ng_ui.h" /* NG_SPARE_LOW */\n#include "../common/ng_switch.h"\n',
+    "loader/patch.c include",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    """struct entry {
+    struct ng_xml_entry e;
+    int file, state;
+    int chosen; /* -1 = by xml_patches, else the line xml_<id>=0 or 1 of settings.txt */
+    char why[NG_XML_WHY + 48];
+};""",
+    """struct entry {
+    struct ng_xml_entry e;
+    int file, state;
+    int chosen; /* -1 = by xml_patches, else the line xml_<id>=0 or 1 of settings.txt */
+    char why[NG_XML_WHY + 48];
+    int wide; /* 1 = its name says it is for an ultrawide screen: off unless its own line asks for it */
+};""",
+    "loader/patch.c entry structure",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    "/* an entry's state from its file and settings.txt: not usable (why), off or wanted, and its own xml_<id> line */",
+    """/* names of entries for a screen wider than 16:9: on a 16:9 one the picture is squeezed */
+static int wide_name(const char *name)
+{
+    static const char *const words[] = { "ultrawide", "ultra wide", "ultra-wide", "21:9", "32:9", "64:27", "5k2k", "21x9", "32x9" };
+    const unsigned n = sizeof words / sizeof words[0];
+    unsigned i = 0;
+    while (i < n && !strcasestr(name, words[i]))
+        i++;
+    return i < n;
+}
+
+/* an entry's state from its file and settings.txt: not usable (why), off or wanted, and its own xml_<id> line */""",
+    "loader/patch.c ultrawide name helper",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    """    else if (e->appver[0] && strcmp(e->appver, set->game->version))
+        snprintf(u->why, sizeof u->why, "made for version %s, not %s", e->appver, set->game->version);
+    else if (e->appelf[0] && strcasecmp(e->appelf, set->xml_elf))""",
+    """    else if (e->appver[0] && strcmp(e->appver, set->game->version))
+        snprintf(u->why, sizeof u->why, "made for version %s, not %s", e->appver, set->game->version);
+    else if (!e->appver[0] && set->xml_version_must)
+        snprintf(u->why, sizeof u->why, "it names no game version (AppVer): not used on %s", set->game->version);
+    else if (e->appelf[0] && strcasecmp(e->appelf, set->xml_elf))""",
+    "loader/patch.c AppVer requirement",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    """    if (u->chosen >= 0 && level != 0 && (u->state == X_OFF || u->state == X_WANT))
+        u->state = u->chosen ? X_WANT : X_OFF;
+}""",
+    """    if (u->chosen >= 0 && level != 0 && (u->state == X_OFF || u->state == X_WANT))
+        u->state = u->chosen ? X_WANT : X_OFF;
+    /* one for an ultrawide screen: only by its own line */
+    u->wide = u->chosen < 0 && u->state == X_WANT && wide_name(e->name);
+    if (u->wide)
+        u->state = X_OFF;
+}""",
+    "loader/patch.c ultrawide entry rule",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    """        say("  xml_%08x \\"%s\\": %s%s\\n", u->e.id, u->e.name, u->state == X_NA ? "not usable: " : u->state == X_WANT ? "on" : "off",
+            u->state == X_NA ? u->why : u->chosen >= 0 ? " (its line in settings.txt)" : "");""",
+    """        say("  xml_%08x \\"%s\\": %s%s\\n", u->e.id, u->e.name, u->state == X_NA ? "not usable: " : u->state == X_WANT ? "on" : "off",
+            u->state == X_NA ? u->why
+            : u->chosen >= 0 ? " (its line in settings.txt)"
+            : u->wide ? " (for an ultrawide screen: on a 16:9 screen the picture is squeezed. Only by its own line in "
+                       "settings.txt)"
+                      : "");""",
+    "loader/patch.c ultrawide entry log",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    """    if (overlaps(off, n, g->shared_at, g->shared_bytes) || overlaps(off, n, g->other_fg_at, g->other_fg_bytes))
+        return "NG's shared data";""",
+    """    if (overlaps(off, n, g->shared_at, g->shared_bytes) || overlaps(off, n, g->other_fg_at, g->other_fg_bytes) ||
+        (g->shared_at && overlaps(off, n, g->shared_at + NG_SPARE_LOW, NG_SPARE_LOW_END - NG_SPARE_LOW)))
+        return "NG's shared data";""",
+    "loader/patch.c NG_SPARE_LOW write guard",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    """        ADD("xml_%08x=%s%s%.60s (%s); \\"%.48s\\" in %s\\n", u->e.id, state[u->state], why ? ": " : "", why ? u->why : "",
+            u->chosen >= 0 ? "set in settings.txt" : "by xml_patches", u->e.name, P.file[u->file].shown);""",
+    """        ADD("xml_%08x=%s%s%.60s (%s); \\"%.48s\\" in %s\\n", u->e.id, state[u->state], why ? ": " : "", why ? u->why : "",
+            u->chosen >= 0 ? "set in settings.txt" : u->wide ? "ultrawide: only by this line =1 in settings.txt" : "by xml_patches",
+            u->e.name, P.file[u->file].shown);""",
+    "loader/patch.c ultrawide status detail",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    "int files = 0, folder = 0, play = 0, in = 0, first = -1;",
+    "int files = 0, folder = 0, play = 0, in = 0, wide = 0, first = -1;",
+    "loader/patch.c ultrawide status counter",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    "        folder += !psp;\n",
+    "        folder += !psp;\n        wide += u->wide;\n",
+    "loader/patch.c ultrawide status accumulation",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    """    else if (!play)
+        n = 0; /* every entry off by its own line */""",
+    """    else if (!play)
+        n = wide ? snprintf(out, cap, "XML Patches: ultrawide left off, and there is no other patch.")
+                 : 0; /* every entry off by its own line */""",
+    "loader/patch.c ultrawide empty status",
+)
+patch_loader = patch_text_once(
+    patch_loader,
+    """        if (first >= 0 && n > 0 && (size_t)n < cap) {
+            const struct entry *u = &P.ent[first];
+            n += snprintf(out + n, cap - (size_t)n, " \\"%.32s\\" not: %.60s.", u->e.name,
+                          u->why[0] ? u->why : u->state == X_WANT ? "the game's start was not reached" : "refused");
+        }
+    }
+    return n < 0 ? 0 : (size_t)n < cap ? n : (int)cap - 1;""",
+    """        if (first >= 0 && n > 0 && (size_t)n < cap) {
+            const struct entry *u = &P.ent[first];
+            n += snprintf(out + n, cap - (size_t)n, " \\"%.32s\\" not: %.60s.", u->e.name,
+                          u->why[0] ? u->why : u->state == X_WANT ? "the game's start was not reached" : "refused");
+        }
+        if (wide && n > 0 && (size_t)n < cap)
+            n += snprintf(out + n, cap - (size_t)n, " Ultrawide left off.");
+    }
+    return n < 0 ? 0 : (size_t)n < cap ? n : (int)cap - 1;""",
+    "loader/patch.c ultrawide status suffix",
+)
+profile_write("loader/patch.c", patch_loader)
+
+# Replace each GTA VI patch descriptor with the PR's version-specific table. V3 keeps
+# LSFG4's strict AppVer requirement; PR #281 intentionally has no VI-Patch V3 optional table.
+patch_v2 = profile_file("games/gta6/01.002.001/patches.c")
+profile_write("games/gta6/01.002.001/patches.c", patch_v2)
+patch_v3 = profile_file("games/gta6/01.003.001/patches.c")
+patch_v3 = patch_text_once(
+    patch_v3,
+    '    .xml_elf = "eboot.bin",\n',
+    '    .xml_elf = "eboot.bin",\n    .xml_version_must = 1,\n',
+    "games/gta6/01.003.001/patches.c AppVer requirement",
+)
+profile_write("games/gta6/01.003.001/patches.c", patch_v3)
+profile_write("games/patch_sets.c", profile_file("games/patch_sets.c"))
+
+# The old LSFG4 patch test covers NG_SPARE_LOW and the XML ultrawide policy, which remain.
+# Remove only the old V3 VI-Patch checks: PR #281 has no V3 VI-Patch table for this build.
+patch_test_path = Path("tests/host/patch_test.c")
+patch_test = patch_test_path.read_text(encoding="utf-8")
+patch_test = patch_text_once(
+    patch_test,
+    "extern const struct ng_patch_set ng_patch_set_gta6, ng_patch_set_gta6_1003;",
+    "extern const struct ng_patch_set ng_patch_set_gta6;",
+    "tests/host/patch_test.c patch-set declarations",
+)
+v3_test_start = patch_test.find("    /* 01.003.001: its table has every patch of 01.002.001's under the same ID")
+if v3_test_start < 0:
+    raise SystemExit("tests/host/patch_test.c: old V3 patch-table test block not found")
+v3_test_end = patch_test.find("\n}\n", v3_test_start)
+if v3_test_end < 0:
+    raise SystemExit("tests/host/patch_test.c: end of V3 patch-table test block not found")
+patch_test = patch_test[:v3_test_start] + patch_test[v3_test_end:]
+v3_code_start = patch_test.find("#if defined(__x86_64__)\n/* --- 01.003.001 ultrawide 21:9, 32:9 and 5K2K")
+v3_code_end = patch_test.find("/* --- the field of view (fov-110", v3_code_start)
+if v3_code_start < 0 or v3_code_end < 0 or v3_code_end <= v3_code_start:
+    raise SystemExit("tests/host/patch_test.c: V3 VI-Patch execution tests are not in the expected section")
+patch_test = patch_test[:v3_code_start] + patch_test[v3_code_end:]
+patch_test = patch_test.replace("    ultrawide_01_003_001();\n", "")
+patch_test = patch_test.replace(
+    "/* a file whose list has only the game's other title ID is the game's too; one with neither is not */",
+    "/* a file listing this profile's title ID is the game's; one with neither is not */",
+)
+patch_test = patch_test.replace("<ID>PPSA29660</ID>", "<ID>PPSA38500</ID>")
+for obsolete in ("ng_patch_set_gta6_1003", "ng_game_gta6_1003", "ultrawide_01_003_001"):
+    if obsolete in patch_test:
+        raise SystemExit(f"tests/host/patch_test.c: obsolete V3 VI-Patch reference remains: {obsolete}")
+if "NG_SPARE_LOW" not in patch_test or "static void titles_and_wide(void)" not in patch_test:
+    raise SystemExit("tests/host/patch_test.c: LSFG4 spare-memory or XML-ultrawide coverage was lost")
+patch_test_path.write_text(patch_test.rstrip() + "\n", encoding="utf-8")
+
+# Refuse any partial/legacy patch ABI after the migration.
+if "const struct ng_game *game;" not in ng_patch_h or "xml_version_must" not in ng_patch_h:
+    raise SystemExit("common/ng_patch.h: patch-set profile ABI is incomplete")
+if patch_loader.count("static void file_lists(") != 1 or "NG_SPARE_LOW_END - NG_SPARE_LOW" not in patch_loader:
+    raise SystemExit("loader/patch.c: coherent multi-version loader or LSFG4 spare guard is missing")
+if "set->game->version" not in patch_loader or "wide_name(e->name)" not in patch_loader:
+    raise SystemExit("loader/patch.c: version/AppVer or ultrawide handling is missing")
+if "patches_1003.h" in patch_v2 or "ng_patch_set_gta6_1003" in patch_v2:
+    raise SystemExit("GTA VI 01.002.001 patch table still contains legacy V3 code")
+if "ng_patch_set_gta6_01_003_001" not in Path("games/patch_sets.c").read_text(encoding="utf-8"):
+    raise SystemExit("games/patch_sets.c: 01.003.001 table is not registered")
+
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
 for version in ("01.002.001", "01.003.001"):
     game_dir = Path("games/gta6") / version
