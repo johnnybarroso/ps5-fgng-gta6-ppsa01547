@@ -64,10 +64,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           replacements = {
-              "loader/patch.c": [
-                  ('snprintf(shown, sizeof shown, "xml_prospero/%s", slash ? slash + 1 : psp[k]);',
-                   'snprintf(shown, sizeof shown, "xml_prospero/%.66s", slash ? slash + 1 : psp[k]);')
-              ],
               "tests/host/versions_test.c": [
                   ('snprintf(pattern, sizeof pattern, "%s/%%s.xml", sys);',
                    'snprintf(pattern, sizeof pattern, "%.580s/%%s.xml", sys);'),
