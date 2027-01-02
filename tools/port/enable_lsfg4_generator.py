@@ -82,22 +82,25 @@ makefile = makefile.replace(
     "$(wildcard loader/*.h common/*.h games/gta6/*/*.h)",
 )
 
-# Regenerate the two Settings-menu tables independently; keep the host decoder on 01.002.001.
-old_gametab_test = "switches/switches.def games/gta6 games/gta6/01.002.001/gametab_gen.c"
-if makefile.count(old_gametab_test) != 1:
-    raise SystemExit("Makefile: gametab generator test path was not found exactly once")
+# Regenerate the two Settings-menu tables independently; normalize either merge-side form.
 makefile = makefile.replace(
-    old_gametab_test,
-    "switches/switches.def games/gta6/01.002.001 games/gta6/01.002.001/gametab_gen.c",
+    "switches/switches.def games/gta6 ",
+    "switches/switches.def games/gta6/01.002.001 ",
 )
-old_gametab_gen = "$(PY) tools/gen_gametab.py switches/switches.def games/gta6 games/gta6/01.002.001/gametab_gen.c"
-if makefile.count(old_gametab_gen) != 1:
-    raise SystemExit("Makefile: gen-gametab v1 path was not found exactly once")
-makefile = makefile.replace(
-    old_gametab_gen,
-    old_gametab_gen.replace("switches.def games/gta6 ", "switches.def games/gta6/01.002.001 ")
-    + "\n\t$(PY) tools/gen_gametab.py switches/switches.def games/gta6/01.003.001 games/gta6/01.003.001/gametab_gen.c",
-)
+v2_gametab_generator = "$(PY) tools/gen_gametab.py switches/switches.def games/gta6/01.002.001 games/gta6/01.002.001/gametab_gen.c"
+v3_gametab_generator = "$(PY) tools/gen_gametab.py switches/switches.def games/gta6/01.003.001 games/gta6/01.003.001/gametab_gen.c"
+if v2_gametab_generator not in makefile:
+    raise SystemExit("Makefile: 01.002.001 gametab generator rule is missing")
+if v3_gametab_generator not in makefile:
+    if makefile.count(v2_gametab_generator) != 1:
+        raise SystemExit("Makefile: cannot locate one 01.002.001 generator command to extend")
+    makefile = makefile.replace(
+        v2_gametab_generator,
+        v2_gametab_generator + "\n\t" + v3_gametab_generator,
+    )
+test_v2 = "tests/host/gametab_gen_test.py switches/switches.def games/gta6/01.002.001 games/gta6/01.002.001/gametab_gen.c"
+if test_v2 not in makefile:
+    raise SystemExit("Makefile: gametab generator test is not bound to the 01.002.001 profile")
 
 # Add a mandatory test for version/title dispatch from PR #281.
 version_gate = "$(BUILD)/host/post_test.ok $(BUILD)/host/send_test.ok $(BUILD)/host/rest_test.ok"
