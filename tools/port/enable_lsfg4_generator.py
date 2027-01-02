@@ -548,17 +548,60 @@ patch_loader = patch_text_once(
 )
 profile_write("loader/patch.c", patch_loader)
 
-# Replace each GTA VI patch descriptor with the PR's version-specific table. V3 keeps
-# LSFG4's strict AppVer requirement; PR #281 intentionally has no VI-Patch V3 optional table.
+# Use the PR's version-specific tables and descriptors, but retain the LSFG4 1.0.1 rules:
+# when NG's launch already lowered the budget, do not apply gpumem a second time.
 patch_v2 = profile_file("games/gta6/01.002.001/patches.c")
-profile_write("games/gta6/01.002.001/patches.c", patch_v2)
 patch_v3 = profile_file("games/gta6/01.003.001/patches.c")
+lsfg_patch_source = subprocess.run(
+    ["git", "show", "f981f09cffafd4793fdb184a14f8174a2607e156:games/gta6/patches.c"],
+    check=True, capture_output=True, text=True,
+).stdout
+
+def c_function_block(source, signature, label):
+    start = source.find(signature)
+    if start < 0:
+        raise SystemExit(f"{label}: function signature not found")
+    opening = source.find("{", start)
+    if opening < 0:
+        raise SystemExit(f"{label}: opening brace not found")
+    depth = 0
+    for pos in range(opening, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start:pos + 1]
+    raise SystemExit(f"{label}: unterminated function")
+
+lsfg_rules = c_function_block(lsfg_patch_source, "static void rules(", "pinned LSFG4 rules")
+lsfg_rules = lsfg_rules.replace(
+    "pssr_state(set, env, &pssr_said)",
+    "pssr_state(env, &pssr_said)",
+)
+if "pssr_state(set, env" in lsfg_rules:
+    raise SystemExit("pinned LSFG4 rules: unresolved legacy PSSR checker signature")
+
+for version, patch_source in (("01.002.001", patch_v2), ("01.003.001", patch_v3)):
+    pr_rules = c_function_block(patch_source, "static void rules(", f"{version} PR rules")
+    patch_source = patch_text_once(
+        patch_source,
+        pr_rules,
+        lsfg_rules,
+        f"{version} LSFG4 rules restoration",
+    )
+    if version == "01.002.001":
+        patch_v2 = patch_source
+    else:
+        patch_v3 = patch_source
+
 patch_v3 = patch_text_once(
     patch_v3,
     '    .xml_elf = "eboot.bin",\n',
     '    .xml_elf = "eboot.bin",\n    .xml_version_must = 1,\n',
     "games/gta6/01.003.001/patches.c AppVer requirement",
 )
+profile_write("games/gta6/01.002.001/patches.c", patch_v2)
 profile_write("games/gta6/01.003.001/patches.c", patch_v3)
 profile_write("games/patch_sets.c", profile_file("games/patch_sets.c"))
 
