@@ -184,6 +184,21 @@ replace_once(
     "the 48 rows: 18 Steppers with names, 4 numbers, the rest toggles",
     "the 48 rows: 17 Steppers with names, 5 numbers, the rest toggles",
 )
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'len(set(r["list"] for r in plain if r["list"])) == 18 and len(set(used)) == len(used) == 66',
+    'len(set(r["list"] for r in plain if r["list"])) == 17 and len(set(used)) == len(used) == 64',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'consts["list_texts"] == 66',
+    'consts["list_texts"] == 64',
+)
+replace_once(
+    "tests/host/gametab_gen_test.py",
+    'len(mm["table"]) == len(m["table"]) - 66',
+    'len(mm["table"]) == len(m["table"]) - 64',
+)
 
 # The LSFG4 upstream used generator=2
 
