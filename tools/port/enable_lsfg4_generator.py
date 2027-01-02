@@ -419,6 +419,12 @@ profile_write("loader/patch.h", patch_header)
 patch_loader = profile_file("loader/patch.c")
 patch_loader = patch_text_once(
     patch_loader,
+    '        snprintf(shown, sizeof shown, "xml_prospero/%s", slash ? slash + 1 : psp[k]);',
+    '        snprintf(shown, sizeof shown, "xml_prospero/%.60s", slash ? slash + 1 : psp[k]);',
+    "loader/patch.c bounded XML path display",
+)
+patch_loader = patch_text_once(
+    patch_loader,
     """struct entry {
     struct ng_xml_entry e;
     int file, state;
