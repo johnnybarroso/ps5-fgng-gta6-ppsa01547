@@ -55,6 +55,11 @@ jobs:
           # uses the PR commit only for selected source files and this test.
           git show "$GTA_PROFILE_HEAD:tests/host/versions_test.c" > tests/host/versions_test.c
           test -s tests/host/versions_test.c
+          # Materialize only the versioned GTA VI profile directories required
+          # by the port script. Keep the Swordpdf tree as HEAD; do not merge PR history.
+          git checkout "$GTA_PROFILE_HEAD" -- games/gta6/01.002.001 games/gta6/01.003.001
+          test -s games/gta6/01.002.001/game.c
+          test -s games/gta6/01.003.001/game.c
           grep -Fq '.title_more = { "PPSA01547", "PPSA29660" }' games/gta6/game.c
           grep -Fq '.version = "01.003.001"' games/gta6/game.c
           printf '%s\\n' "Selective GTA VI profile source fetched; no divergent history merged." > ../merge-stat.txt
