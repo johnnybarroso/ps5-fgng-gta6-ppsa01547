@@ -257,7 +257,7 @@ test_src = test_path.read_text(encoding="utf-8")
 old = "0 of its 30 rows on"
 if test_src.count(old) != 2:
     raise SystemExit(f"tests/host/gametab_test.c: expected two menu-block row-count checks, found {test_src.count(old)}")
-test_path.write_text(test_src.replace(old, "0 of its 31 rows on"), encoding="utf-8")
+test_path.write_text(test_src.replace(old, "0 of its 35 rows on"), encoding="utf-8")
 replace_once(
     "tests/host/gametab_test.c",
     "game_menu=added: 18 rows in its own tab",
@@ -517,6 +517,59 @@ replace_once(
     "web/index.html",
     "  const used = new Set();\n  T.sections.forEach((sec) => {",
     "  const used = new Set();\n  nav($(\"s-credits\"), \"Credits\");\n  T.sections.forEach((sec) => {",
+)
+
+
+# Add fixed informational credits to the native in-game FGNG Settings tab.
+# The 0..0 TUNE switches are immutable rows; their implementation-only settings are
+# omitted from the phone/PC settings UI and generated settings documentation below.
+replace_once(
+    "switches/switches.def",
+    "/* --- FGNG's rows in the game's Settings menu:",
+    """/* Informational rows for the in-game Credits section. Their 0..0 range makes them fixed.
+NG_SWITCH(credit_johnny,   TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
+NG_SWITCH(credit_swordpdf, TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
+NG_SWITCH(credit_bsk193,   TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
+NG_SWITCH(credit_jamesst20,TUNE, 0, 0, 0, 0, "Read-only contributor credit.")
+
+/* --- FGNG's rows in the game's Settings menu:""",
+)
+replace_once(
+    "switches/switches.def",
+    """NG_MENU(graphics_forget, "Forget Graphics Changes", "On: your changes on FGNG Graphics are forgotten, and the next game start has the game's own values there. Then Off again.", "", LIVE)""",
+    """NG_MENU(graphics_forget, "Forget Graphics Changes", "On: your changes on FGNG Graphics are forgotten, and the next game start has the game's own values there. Then Off again.", "", LIVE)
+NG_SECTION(credits, "Credits")
+NG_MENU(credit_johnny, "Johnny Barroso", "Community port: GTA VI multi-version support, LSFG4 integration, Generator selector, web interface, build automation and QA.", "", LIVE)
+NG_MENU(credit_swordpdf, "Swordpdf", "Created the original FGNG project, its core frame-generation logic and main architecture.", "", LIVE)
+NG_MENU(credit_bsk193, "bsk193", "Developed the LSFG4 backend used by this community integration.", "", LIVE)
+NG_MENU(credit_jamesst20, "jamesst20", "Contributed GTA VI multi-version profiles and upstream PRs #279 and #281.", "", LIVE)""",
+)
+replace_once(
+    "tools/gen_webui.py",
+    """            name, cls, d, lo, hi, text = m.groups()
+            s = dict(name=name, cls=cls, **{"def": int(d)}, min=int(lo), max=int(hi), text=text)""",
+    """            name, cls, d, lo, hi, text = m.groups()
+            if name.startswith("credit_"):
+                continue
+            s = dict(name=name, cls=cls, **{"def": int(d)}, min=int(lo), max=int(hi), text=text)""",
+)
+replace_once(
+    "tools/gen_webui.py",
+    """            m = MENU.match(line)
+            if not m or m.group(1) not in by or not sections:""",
+    """            m = MENU.match(line)
+            if m and m.group(1).startswith("credit_"):
+                continue
+            if not m or m.group(1) not in by or not sections:""",
+)
+replace_once(
+    "tools/gen_switches.py",
+    """        name, cls, default, low, high, shader, text = m.groups()
+        rows.append(dict(name=name, cls=cls, default=int(default), min=int(low), max=int(high),""",
+    """        name, cls, default, low, high, shader, text = m.groups()
+        if name.startswith("credit_"):
+            continue
+        rows.append(dict(name=name, cls=cls, default=int(default), min=int(low), max=int(high),""",
 )
 
 # Regenerate each supported GTA VI profile before host tests and payload compilation.
